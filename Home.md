@@ -1,4 +1,4 @@
-### Bienvenido a la WIKI de Vinilios Mobile APP.
+Bienvenido a la WIKI de Vinilios Mobile APP !
 
 # NAVEGACION
 
