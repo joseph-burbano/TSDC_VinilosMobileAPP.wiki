@@ -1,7 +1,6 @@
 ## Navegación
 
-- [Home](Home)
--------
+- [_Home_](Home)
 - [Inception 1](Inception)
 - [Sprint 1](Sprint-1)
 - [Sprint 2](Sprint-2)
