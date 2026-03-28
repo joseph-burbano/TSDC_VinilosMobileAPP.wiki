@@ -1,6 +1,5 @@
 ## Navegación
 
-- [_Home_](Home)
 - [Inception 1](Inception)
   - [Contrato de Equipo](Contrato)
   - [Backlog](Backlog)
