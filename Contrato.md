@@ -1,4 +1,4 @@
-# Contrato de Equipo — Ciclo 2
+# Contrato de Equipo 
 
 ## Integrantes
 
