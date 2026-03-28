@@ -1,5 +1,3 @@
-# Contrato de Equipo 
-
 ## Integrantes
 
 | Nombre completo | Correo electrónico | Usuario de Git |
