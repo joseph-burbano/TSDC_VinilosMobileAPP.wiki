@@ -1,7 +1,7 @@
 ## Navegación
 
 - [Inception](Inception)
-  - [Contrato de Equipo](Contrato)
+  - [Contrato de Equipo](Contrato-de-Equipo)
   - [Backlog](Backlog)
   - [Diseño UX/UI](Inception)
 - [Sprint 1](Sprint-1)
