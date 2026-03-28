@@ -1,6 +1,6 @@
 Bienvenido a la WIKI de Vinilios Mobile APP !
 
-# NAVEGACION
+# Navegación
 
 - [Inception 1](Inception)
 - [Sprint 1](Sprint_1)
