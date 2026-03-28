@@ -1,6 +1,6 @@
 ## Navegación
 
-- [Inception 1](Inception)
+- [Inception](Inception)
   - [Contrato de Equipo](Contrato)
   - [Backlog](Backlog)
   - [Diseño UX/UI](Inception)
