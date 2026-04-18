@@ -1,1 +1,1 @@
-(Enlace a MIRO)[https://miro.com/app/board/uXjVGhw33-M=/]
+[Enlace a MIRO](https://miro.com/app/board/uXjVGhw33-M=/)
