@@ -207,15 +207,14 @@ Para efectos de pruebas, se propone dedicar aproximadamente el **40% del esfuerz
 ### 2.3. Presupuesto de pruebas
 
 #### 2.3.1. Recursos Humanos
-Equipo de 4 estudiantes con dedicación parcial.  
-Se propone especialización ligera por rol, sin perder capacidad de apoyo cruzado.
+Equipo de 4 estudiantes con dedicación parcial.
 
 **Estudiante 1 – Líder de pruebas / Automatización UI**
 - Responsable de definir suite de humo en Espresso
 - Mantener convenciones de pruebas, runners, fixtures y evidencias
 - Disponibilidad estimada: 10 horas por semana
 
-**Estudiante 2 – Responsable de pruebas API y datos**
+**Estudiante 2 – Responsable de pruebas API y modelos de datos**
 - Diseñar pruebas basadas en API
 - Preparar datos de prueba, mocks o semillas
 - Validar consistencia entre respuesta API y UI
@@ -233,7 +232,7 @@ Se propone especialización ligera por rol, sin perder capacidad de apoyo cruzad
 - Coordinar re-pruebas, smoke de regresión y reporte final
 - Disponibilidad estimada: 10 horas por semana
 
-**Supuesto sobre experiencia**
+**Experiencia**
 Se asume conocimiento básico/intermedio del equipo en:
 - Kotlin y Android Studio
 - consumo de APIs REST
@@ -518,7 +517,7 @@ Se propone una distribución **basada en riesgo** y **alineada con una pirámide
 - **25%** pruebas E2E manuales y exploratorias
 
 ### Justificación
-Este patrón evita un anti-patrón común en aplicaciones móviles académicas: depender demasiado de pruebas UI frágiles.  
+Este patrón evita un anti-patrón común en aplicaciones móviles: depender demasiado de pruebas UI frágiles.  
 La app se validará desde tres frentes:
 1. **API** para asegurar datos y relaciones,
 2. **Espresso** para humo/regresión de interfaz,
