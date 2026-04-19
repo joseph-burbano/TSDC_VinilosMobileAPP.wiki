@@ -21,7 +21,7 @@ Dado que se trata de un proyecto académico con duración de **3 sprints**, esta
 - y la validación extremo a extremo tanto por **ejecución manual** como por **pruebas basadas en API**.
 
 ### 1.4. Funcionalidades Core
-A partir de las historias de usuario adjuntas, las funcionalidades núcleo del sistema son las siguientes:
+A partir de las historias de usuario, las funcionalidades núcleo del sistema son las siguientes:
 
 **F1. Exploración de catálogo**
 - Consultar catálogo de álbumes (**HU01**)
