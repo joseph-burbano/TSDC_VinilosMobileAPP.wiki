@@ -781,5 +781,3 @@ El enfoque recomendado combina:
 Con este esquema, el equipo puede repartir trabajo de forma paralela, generar evidencia clara por sprint y llegar al cierre del proyecto con una base objetiva de calidad.
 
 ---
-
-**Plantilla base adaptada a Markdown para el proyecto académico VinilosApp.**
