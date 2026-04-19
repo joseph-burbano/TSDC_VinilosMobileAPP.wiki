@@ -8,7 +8,7 @@
 **VinilosApp**
 
 ### 1.2. Versión
-**Versión objetivo de pruebas:** `v0.1 académica`  
+**Versión objetivo de pruebas:** `v1.0`  
 **Cobertura temporal de esta estrategia:** Sprint 1 a Sprint 3
 
 ### 1.3. Descripción
