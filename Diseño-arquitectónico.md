@@ -1,7 +1,7 @@
 ## Diagrama de Clases
 
 ## Diagrama de Paquetes
-<img width="987" height="3030" alt="image" src="https://github.com/user-attachments/assets/d72d62a2-71ab-4ff9-8519-cf4909304aa0" />
+<img width="987" height="3030" alt="image" src="https://github.com/user-attachments/assets/36c4ba68-cc99-4ad4-b88b-47c51ec40f7d" />
 
 
 [_vinculo para modificar_](https://mermaid.ai/live/edit#pako:eNqVVdFuokAU_ZVmnq0pCLrlYZNBaCQrSABNtrgPU5zWSWGGDINd2_TfO4CugLbp8gTnnHvPvXfu6BtI2AYDAzxxlG-vImtNr-RTlA8NsHTiNSjJGvxpiB4J5-bSDWvJEKUPZVZ0lNUD52EMK2pOChEmHGPaV1gHhYUFIullzcptNCuCX1xZctoSYLq5XF0QOWF0LI8LWcCF-gKpgDX5eYVBVPnXov8pYLqYN-YJS1OcCMbP_adyPtMjfbGCz7LPFq7dpN-yDJ8lnoXxTOLfTufBVZONoh15QoIwepbThbGLCIWJIDsi9j3W9JzYZEKwzEM7R-Csx4fTIP52OdHMPrYntvhCf9Vw5eAY7-HRzI2jKqKP__bjaJ_jS971S2_1A9tfSH-Oc1YQeTb7TgUwaPYx-Ed3yCg4rMsZf8nKsyPpRLF4Yfy5Y-OFMPYaPMR8RxIMNygXuN009J14RShJWQFz8oWNZUqXDRLoARXdea4kdUhhHfi2gQUXhxuKWAv3K9zH_JHxDPMuB-0mwqaiuyi-fQo5I13oywXLc8yLL_pwF5ZdXaysuobdU5mbjW0Li4JfccRR8twpIrg7ldEi5FLNT9exTbiRxLMMU9FG4Unc9_WD-9jn5BV_0ckycupfCEG6fUwXXlj50UIgKooWc2fFd-gZV6d0nnfpXF1f_6w3twPUA2uQiqsxuXM9xDJ7QCtMqj-Dqh4axDJPGjCQfylkAwzBSzwAcsoZqj7BW6Vdg8OdNuTrBj-iMhVrsKbvMixH9J6x7BjJWfm0BcYjSgv5VeZyf7FFkJzfSSJHgPmUlVQAQ1PVOgcw3sBfYKhjffhD0VVlfDPWNH2kDMBeojdDZXKraaORfjua6O8D8FpbKkNVV0YjVb8Z65qqaJPJ-wdCVROq)
