@@ -1,7 +1,7 @@
-## Diagrama de Clases
-
 > [!TIP]
 > Para mejor visibilidad: click derecho en el diagrama → **Abrir imagen en nueva pestaña**
+
+## Diagrama de Clases
 
 <img width="1904" height="2698" alt="image" src="https://github.com/user-attachments/assets/4e029289-7521-45cf-8dcd-a5b1ac9764b0" />
 
