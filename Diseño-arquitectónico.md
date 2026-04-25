@@ -1,6 +1,9 @@
 ## Diagrama de Clases
 
 ## Diagrama de Paquetes
+<img width="1352" height="1834" alt="image" src="https://github.com/user-attachments/assets/967a1def-839f-483d-94ef-fcb68f2ff971" />
+
+[_vinculo para modificar_](https://www.plantuml.com/plantuml/uml/VLF1Rjf04BtxArRadAfAMwcdAX0R5IaGbD1SAWuRUm8Zl3lMx02Y5VyUUy2m3afkyzwRUM_jsRqDObdMhap22drbsJepiFbgmRJsnHsLn6QxH858xpFJzY1TtTnzotvyVIyEoSkd3RCbvYiF8PYRIAhgOBi0ypyn5uUuoduElm_JHY4kWBlsnbn6xfEaX5SnGePniHHJ84CkI3v9sgIUemBAdh71Z1_Ix5wZ__RBbxMRDzMCwqQjfi2ln0vOKPrKrbxK8kV0IrSvcqmP_y4ysKUn7cHBlDBWIJOxn3wZnv92lq8Tcnnwde0tc4E_i9K0TsqAA_R51b2VTD2nIO_Q_FH5gQNkfoZHgfaNb5st8UB6jgg0GpUVeQA0GhpJ4pncquVe3pwUr4CA2mQ9oTXgZMhnPwG64Vt5DbwXftnhVLyxFUKCuESHcu9OB2_vPuJjk5bqG-xVs-kn8d_5bm5AV-gKjwjlpQBR4FjTJYx9mMdcTmq-RlLsWmihIFuqCBRe-xdWHdUbr814o4tiPYJWZjp7dhA4A5zVqN5crYXjlQj0fxjx4omFcvkDzFaq1Zw8zH9qxKExWkOkwhhhzLvV_zABqjRwxfA6KLY_XZD81rf7VRKSeNGG0Jt06Tw2BzQkV0C0)
 
 ## Diagrama de Componentes
 <img width="1115" height="1060" alt="image" src="https://github.com/user-attachments/assets/4dd098d3-428c-4373-9482-6e44375971cc" />
