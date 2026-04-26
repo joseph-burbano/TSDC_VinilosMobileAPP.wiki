@@ -1,3 +1,5 @@
+[Enlace Documento Word](https://uniandes-my.sharepoint.com/:w:/g/personal/j_burbanov_uniandes_edu_co/IQAS8z6BW_e2TYUqVJHXFo9tAfrgya3B9RwCboRWXHGKHEs?e=mRoLQX)
+
 > [!TIP]
 > Para mejor visibilidad: click derecho en el diagrama → **Abrir imagen en nueva pestaña**
 
@@ -17,5 +19,3 @@
 <img width="1115" height="1060" alt="image" src="https://github.com/user-attachments/assets/4dd098d3-428c-4373-9482-6e44375971cc" />
 
 [_vinculo para modificar_](https://editor.plantuml.com/uml/bPLHRzem4CVV-HGMVTaqLQoKhhGFKqFY53eWMPBsTN8J5omI6zccg9hwtUVO2KqJqsgFb_lb_x_S7SUDa8ZBNP43Zw0LHmLoMR5b55E9nPy7GadEXBFTzdfYG-WMAG9CKBfPSRQZcSjoni5-JIHkv1tEsTwaJeRkERputaxwZCeFWMHDqWt5Ge1X8vNMfO6_FT0fumIE_P7lbHd6CypV6m3GDNrjQ5EMORki3_qhUDcMzS-ltBFXfx8SfnBHLNv4MvKyzY_QscTmF1fTVQfDr8pu4qgFQ_zlEtgw2tsFY2qJH99d1XoQSKQoFa02E4il2cQUibFllmsZloC3b3_k2g6f-vapdzmlObtLEyufeJaHCauvnjHepcChvc69IDu4FJluGF1-eShE3VMmKDIhfK0kbV6XmYYPnOcjH8srQuoIhhS6M-PHSim-PNckLe7nkW8tc7VTtPfg5U3g9bbarwp0bU0qMC2kubG13Q6fJOTZFMt6NpGJmJ0uChleFUb4zgvqi2Ios58izunlDBA4ITToQO0OysUIOYT3MxNl1eyT3R_z0lg7KqMCPpZJX2B1wUdFAjObc1sF62k0XoHwHCAqq9iS-MeFiMe3dQ0DXCgVyGBp6WeDf9tKRXjplHLgWPkHsYaJLakZ7bUnoHx2n3mmaL87ro15wHgVFX4kP2CNpbJg2SjqhSvEmIGpGYORsjzCZhvxk0RbOS4q0rM7mPSb5l8k1jz0o8HSSIo-wY-VEEulkFHq4niTYc2SbFeLeumwNRvLqszU41YUVO0Chgjp1CDXPnn1t9OwjqeLEq5IWcXDZQpK8w9PJLnOYTRl6eO_Fi4QrLz-L7t93IHNlQ-LntgjwlsjUX__dfkrkoqFVTbTFUpRSdnrD37JdIP9EBYBWsMlTwFcgVxp_m40)
-
-[_Enlace Documento Word](https://uniandes-my.sharepoint.com/:w:/g/personal/j_burbanov_uniandes_edu_co/IQAS8z6BW_e2TYUqVJHXFo9tAfrgya3B9RwCboRWXHGKHEs?e=mRoLQX)
