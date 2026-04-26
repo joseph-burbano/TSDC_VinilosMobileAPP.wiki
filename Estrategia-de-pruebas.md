@@ -13,7 +13,7 @@ VinilosApp es una aplicación móvil Android desarrollada en Kotlin que permite 
 Dado que se trata de un proyecto académico con duración de **3 sprints**, esta estrategia prioriza:
 - la validación temprana de flujos de negocio visibles para el usuario,
 - la detección rápida de regresiones entre entregas,
-- la automatización gradual con **Espresso**,
+- la automatización gradual con **Testing Compose**,
 - y la validación extremo a extremo tanto por **ejecución manual** como por **pruebas basadas en API**.
 
 ### 1.4. Funcionalidades Core
@@ -55,7 +55,7 @@ Activities / Fragments / Compose o XML]
     API --> B[Backend Vinilos]
     B --> DB[(Base de datos)]
     R --> C[Cache local / memoria]
-    T[Espresso] --> P
+    T[Testing Compose] --> P
     APIT[Pruebas API] --> API
 ```
 
@@ -169,7 +169,7 @@ Todos los objetivos están formulados en infinitivo, son medibles y están aline
 
 **OBJ-01. Validar** antes del cierre de cada sprint que las historias comprometidas para la entrega pueden ejecutarse extremo a extremo sin defectos bloqueantes en los dispositivos objetivo.
 
-**OBJ-02. Automatizar** antes del cierre de Sprint 2 un conjunto mínimo de pruebas de humo en Espresso para los flujos de navegación y consulta de mayor valor académico y funcional.
+**OBJ-02. Automatizar** antes del cierre de Sprint 2 un conjunto mínimo de pruebas de humo en Testing Compose para los flujos de navegación y consulta de mayor valor académico y funcional.
 
 **OBJ-03. Verificar** en cada sprint la consistencia entre interfaz móvil y servicios backend mediante pruebas E2E basadas en API para lectura, creación y asociación de entidades.
 
@@ -206,7 +206,7 @@ Para efectos de pruebas, se propone dedicar aproximadamente el **40% del esfuerz
 Equipo de 4 estudiantes con dedicación parcial.
 
 **Estudiante 1 – Líder de pruebas / Automatización UI**
-- Responsable de definir suite de humo en Espresso
+- Responsable de definir suite de humo en Testing Compose
 - Mantener convenciones de pruebas, runners, fixtures y evidencias
 - Disponibilidad estimada: 10 horas por semana
 
@@ -232,7 +232,7 @@ Equipo de 4 estudiantes con dedicación parcial.
 Se asume conocimiento básico/intermedio del equipo en:
 - Kotlin y Android Studio
 - consumo de APIs REST
-- pruebas unitarias y uso guiado de Espresso
+- pruebas unitarias y uso guiado de Testing Compose
 - control de versiones con Git
 
 #### 2.3.2. Recursos Computacionales
@@ -253,7 +253,7 @@ Se asume la siguiente infraestructura mínima:
 **Servicios y herramientas**
 - Backend de Vinilos disponible en entorno de pruebas o desarrollo
 - Herramienta para inspección API: Postman, Bruno o colección equivalente
-- JUnit, Espresso, AndroidX Test, MockWebServer
+- JUnit, Testing Compose, AndroidX Test, MockWebServer
 - Captura de pantalla y/o grabación para evidencias
 - Repositorio Git con rama estable por sprint
 
@@ -268,7 +268,7 @@ Para el proyecto académico se propone un presupuesto monetario externo de **0**
 La estrategia depende únicamente de herramientas gratuitas o ya disponibles:
 
 - Android Studio
-- Espresso
+- Testing Compose
 - JUnit
 - MockWebServer
 - Emuladores Android
@@ -292,7 +292,7 @@ En lugar de una tabla, se presenta el catálogo TNT en formato estructurado para
 ### TNT-02
 - **Nivel:** Sistema
 - **Tipo:** Regresión funcional
-- **Técnica:** Automatización UI con Espresso
+- **Técnica:** Automatización UI con Testing Compose
 - **Objetivos cubiertos:** OBJ-02, OBJ-04, OBJ-05
 - **Aplicación:** humo de navegación, renderizado de listas, apertura de detalle, validación de campos obligatorios y confirmaciones visuales
 - **HU foco inicial:** HU01, HU02, HU03, HU04, HU05, HU06
@@ -353,6 +353,17 @@ Cada caso deberá registrar:
 - HU05 Consultar listado de coleccionistas
 - HU06 Consultar información detallada de coleccionista
 
+### Escenarios ejecutados en Sprint 1
+
+Durante el Sprint 1 se ejecutaron escenarios asociados a las siguientes historias de usuario:
+
+- **HU01:** Consultar catálogo de álbumes
+- **HU02:** Consultar información detallada de un álbum
+- **HU03:** Consultar listado de artistas
+- **HU04:** Consultar información detallada de un artista
+
+Estos escenarios corresponden al alcance funcional implementado y validado durante el primer sprint.
+
 **Sprint 2 – Operaciones de contenido**
 - HU07 Crear un álbum
 - HU08 Asociar tracks con un álbum
@@ -388,7 +399,7 @@ Cada caso deberá registrar:
 ---
 
 ## 2.4.2. Estrategia específica de pruebas E2E basadas en API
-Estas pruebas no reemplazan Espresso ni las manuales.  
+Estas pruebas no reemplazan Testing Compose ni las manuales.  
 Su objetivo es validar la consistencia extremo a extremo entre backend y app, y reducir la fragilidad de pruebas exclusivamente visuales.
 
 ### Patrones de prueba API + App
@@ -433,7 +444,7 @@ Su objetivo es validar la consistencia extremo a extremo entre backend y app, y 
 
 ---
 
-## 2.4.3. Estrategia de automatización con Espresso
+## 2.4.3. Estrategia de automatización con Testing Compose
 La automatización se implementará en forma incremental.  
 No se recomienda automatizar toda la aplicación desde el inicio porque:
 - el proyecto es corto,
@@ -448,7 +459,7 @@ Se automatiza primero lo que cumpla una o más de estas condiciones:
 - bajo costo de mantenimiento,
 - dependencia razonablemente controlable.
 
-### Suite Espresso propuesta por sprint
+### Suite Testing Compose propuesta por sprint
 **Sprint 1**
 - E-01 Abrir app y cargar home
 - E-02 Navegar a listado de álbumes y abrir detalle
@@ -509,14 +520,14 @@ Se automatiza primero lo que cumpla una o más de estas condiciones:
 Se propone una distribución **basada en riesgo** y **alineada con una pirámide de pruebas adaptada a móvil**:
 
 - **45%** pruebas E2E basadas en API y consistencia de datos
-- **30%** pruebas UI automatizadas con Espresso
+- **30%** pruebas UI automatizadas con Testing Compose
 - **25%** pruebas E2E manuales y exploratorias
 
 ### Justificación
 Este patrón evita un anti-patrón común en aplicaciones móviles: depender demasiado de pruebas UI frágiles.  
 La app se validará desde tres frentes:
 1. **API** para asegurar datos y relaciones,
-2. **Espresso** para humo/regresión de interfaz,
+2. **Testing Compose** para humo/regresión de interfaz,
 3. **Manual** para aceptación real, usabilidad y hallazgos no previstos.
 
 ---
@@ -534,13 +545,13 @@ HU01, HU02, HU03, HU04, HU05, HU06
 - definir matriz HU vs casos
 - preparar datos de consulta
 - ejecutar E2E manual de lectura
-- automatizar humo inicial en Espresso
+- automatizar humo inicial en Testing Compose
 - validar consistencia de listados y detalles con API
 - establecer formato de evidencias y reporte de defectos
 
 **Esfuerzo sugerido**
 - 14 h pruebas manuales
-- 10 h automatización Espresso
+- 10 h automatización Testing Compose
 - 8 h pruebas API
 - 8 h ambientes, evidencia y gestión
 - **Total sprint:** 40 horas
@@ -554,14 +565,14 @@ HU07, HU08, HU09, HU10 + regresión HU01-HU06
 
 **Actividades**
 - diseñar casos positivos y negativos de creación
-- ampliar smoke de Espresso
+- ampliar smoke de Testing Compose
 - validar persistencia por API
 - ejecutar regresión de navegación y detalle
 - revisar mensajes de error y validaciones de formulario
 
 **Esfuerzo sugerido**
 - 10 h pruebas manuales
-- 12 h automatización Espresso
+- 12 h automatización Testing Compose
 - 12 h pruebas API
 - 6 h retrabajo, re-prueba y reporte
 - **Total sprint:** 40 horas
@@ -578,12 +589,12 @@ HU11, HU12, HU13, HU14, HU15 + regresión total
 - probar operaciones encadenadas
 - ampliar automatización a flujos finales
 - consolidar evidencia final
-- ejecutar regresión completa manual + Espresso + API
+- ejecutar regresión completa manual + Testing Compose + API
 - cerrar defectos críticos y preparar reporte final
 
 **Esfuerzo sugerido**
 - 8 h pruebas manuales
-- 10 h automatización Espresso
+- 10 h automatización Testing Compose
 - 14 h pruebas API
 - 8 h consolidación, métricas y cierre
 - **Total sprint:** 40 horas
@@ -593,7 +604,7 @@ HU11, HU12, HU13, HU14, HU15 + regresión total
 ## 2.5.3. Distribución de trabajo entre los 4 estudiantes
 
 ### Estudiante 1
-- Diseñar framework base de Espresso
+- Diseñar framework base de Testing Compose
 - Implementar smoke suite
 - Mantener runners y utilidades comunes
 - Apoyar regresión automatizada
@@ -624,7 +635,7 @@ HU11, HU12, HU13, HU14, HU15 + regresión total
 - demo interna previa a entrega
 
 ### Actividades que pueden hacerse de forma independiente
-- automatización Espresso
+- automatización Testing Compose
 - ejecución de colección API
 - ejecución de casos manuales ya definidos
 - captura de evidencia
@@ -650,7 +661,7 @@ HU11, HU12, HU13, HU14, HU15 + regresión total
 ### Semana 3
 - diseñar y preparar pruebas HU07-HU10
 - ampliar colección API
-- ampliar suite Espresso
+- ampliar suite Testing Compose
 
 ### Semana 4
 - ejecutar pruebas Sprint 2
@@ -680,7 +691,7 @@ Para cada sprint se recomienda reportar al menos:
 - defectos por severidad
 - defectos reabiertos
 - historias cubiertas por pruebas manuales
-- historias cubiertas por Espresso
+- historias cubiertas por Testing Compose
 - historias cubiertas por pruebas API
 - tiempo de ejecución de la suite de humo
 - porcentaje de regresión pasada antes de entrega
@@ -695,7 +706,7 @@ Para cada sprint se recomienda reportar al menos:
 ### Riesgo R2. Datos de prueba contaminados por varios integrantes
 **Mitigación:** definir prefijos únicos por estudiante, ambientes semilla y limpieza controlada de datos.
 
-### Riesgo R3. Fragilidad de pruebas Espresso por asincronía
+### Riesgo R3. Fragilidad de pruebas Testing Compose por asincronía
 **Mitigación:** usar sincronización controlada, limitar automatización a humo/regresión estable y evitar esperas fijas.
 
 ### Riesgo R4. Poco tiempo al final de cada sprint
@@ -709,12 +720,12 @@ Para cada sprint se recomienda reportar al menos:
 ## 3. Criterio de cobertura propuesto por historia de usuario
 
 ### Sprint 1
-- **HU01:** 1 prueba manual + 1 validación API + 1 prueba Espresso
-- **HU02:** 1 prueba manual + 1 validación API + 1 prueba Espresso
-- **HU03:** 1 prueba manual + 1 validación API + 1 prueba Espresso
-- **HU04:** 1 prueba manual + 1 validación API + 1 prueba Espresso
-- **HU05:** 1 prueba manual + 1 validación API + 1 prueba Espresso
-- **HU06:** 1 prueba manual + 1 validación API + 1 prueba Espresso
+- **HU01:** 1 prueba manual + 1 validación API + 1 prueba Testing Compose
+- **HU02:** 1 prueba manual + 1 validación API + 1 prueba Testing Compose
+- **HU03:** 1 prueba manual + 1 validación API + 1 prueba Testing Compose
+- **HU04:** 1 prueba manual + 1 validación API + 1 prueba Testing Compose
+- **HU05:** 1 prueba manual + 1 validación API + 1 prueba Testing Compose
+- **HU06:** 1 prueba manual + 1 validación API + 1 prueba Testing Compose
 
 ### Sprint 2
 - **HU07:** 1 caso positivo + 1 caso negativo + 1 verificación API + automatización si el flujo está estable
@@ -734,7 +745,7 @@ Para cada sprint se recomienda reportar al menos:
 ## 4. Herramientas propuestas
 
 - **Android Studio** para desarrollo y ejecución de pruebas
-- **Espresso** para automatización UI
+- **Testing Compose** para automatización UI
 - **JUnit4 / AndroidX Test** para soporte de ejecución
 - **MockWebServer** para pruebas controladas cuando sea necesario desacoplar la red
 - **Postman o Bruno** para validación API
@@ -750,7 +761,7 @@ Para cada sprint se recomienda reportar al menos:
 - estrategia de pruebas aprobada
 - matriz HU vs casos
 - primeros casos manuales
-- suite smoke Espresso base
+- suite smoke Testing Compose base
 - colección API inicial
 - reporte de defectos y evidencias
 
@@ -776,7 +787,7 @@ La estrategia propuesta busca ser **realista para un equipo académico de 4 estu
 El enfoque recomendado combina:
 - **pruebas E2E manuales** para aceptación y hallazgos visibles,
 - **pruebas E2E basadas en API** para verificar persistencia y consistencia,
-- y **automatización con Espresso** para asegurar humo y regresión estable en Android.
+- y **automatización con Testing Compose** para asegurar humo y regresión estable en Android.
 
 Con este esquema, el equipo puede repartir trabajo de forma paralela, generar evidencia clara por sprint y llegar al cierre del proyecto con una base objetiva de calidad.
 
