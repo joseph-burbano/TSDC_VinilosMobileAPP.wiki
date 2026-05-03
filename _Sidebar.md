@@ -9,4 +9,6 @@
   - [Documento de diseño arquitectónico](Diseño-arquitectónico)
   - [Estrategia de pruebas](Estrategia-de-pruebas)
 - [Sprint 2](Sprint-2)
+  - [Retrospectiva Sprint 1](Retrospectiva-Sprint1)
+  - [Documento de optimizaciones](Documento-Optimizaciones)
 - [Sprint 3](Sprint-3)
