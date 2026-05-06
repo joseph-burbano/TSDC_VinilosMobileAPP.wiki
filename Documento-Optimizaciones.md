@@ -157,6 +157,108 @@ android:label redundante en MainActivity del manifiesto.
 
 *Criterios cubiertos: \#1 (micro-optimización).*
 
+## 1.8 Corrutinas Kotlin: paralelismo en repositorio y ciclo de vida de StateFlow
+
+### Contexto y motivación
+
+El análisis de la rama feature/corrutinas-kotlin identificó dos
+ineficiencias en la capa de datos y de presentación:
+
+1. `ArtistRepository.getPerformers()` realizaba dos llamadas HTTP de
+   forma **secuencial**: primero `getMusicians()` y luego `getBands()`.
+   Ambas son independientes entre sí; la segunda esperaba que terminara
+   la primera sin ninguna razón técnica. En una red con latencia de
+   200 ms por llamada, el tiempo total era ~400 ms cuando podría ser
+   ~200 ms.
+
+2. Los tres ViewModels (Album, Artist, Collector) exponían `visibleX` y
+   `hasMore` como `StateFlow` con `SharingStarted.Eagerly`. Con
+   `Eagerly`, el operador `combine` upstream se mantiene activo
+   **siempre**, incluso cuando ninguna pantalla está visible (app en
+   background, pantalla bloqueada). Esto consume ciclos de CPU y memoria
+   innecesariamente.
+
+### Cambios aplicados
+
+**`ArtistRepository.kt` — llamadas paralelas con `async`/`await`:**
+
+Se envolvió la lógica de carga en un bloque `coroutineScope` y se
+lanzaron ambas llamadas de red con `async`. El `await()` en cada una
+sincroniza el resultado solo cuando ambas han terminado, reduciendo la
+latencia total al máximo de las dos en lugar de su suma:
+
+```kotlin
+// Antes (secuencial — ~400 ms)
+val musicians = api.getMusicians()
+val bands = api.getBands()
+return musicians + bands
+
+// Después (paralelo — ~200 ms)
+return coroutineScope {
+    val musicians = async { api.getMusicians() }
+    val bands    = async { api.getBands() }
+    musicians.await() + bands.await()
+}
+```
+
+El mismo patrón se aplicó a `refreshPerformers()`.
+
+**`AlbumViewModel`, `ArtistViewModel`, `CollectorViewModel` —
+`WhileSubscribed(5_000L)` en lugar de `Eagerly`:**
+
+Se cambió el parámetro `started` de los `stateIn` derivados:
+
+```kotlin
+// Antes
+started = SharingStarted.Eagerly
+
+// Después
+started = SharingStarted.WhileSubscribed(5_000L)
+```
+
+`WhileSubscribed(5_000L)` suspende el upstream `combine` 5 segundos
+después de que el último suscriptor cancela su colección (por ejemplo,
+cuando el usuario sale de la pantalla). El retardo de 5 s cubre cambios
+de configuración (rotación de pantalla) sin reiniciar la carga. Si el
+usuario no vuelve en ese lapso, el coroutine se cancela y los recursos
+se liberan.
+
+**`MainActivity.kt` y `AppNavigation.kt` —
+`collectAsStateWithLifecycle`:**
+
+Se completó la migración de `collectAsState()` a
+`collectAsStateWithLifecycle()` en todos los flows de `AppViewModel`
+(`isDarkTheme`, `userRole`, `isReady`). Este cambio complementa el
+`WhileSubscribed` del punto anterior: la UI deja de suscribirse cuando
+el `LifecycleOwner` pasa a `STOPPED`, lo que desencadena la cuenta atrás
+de 5 s y eventualmente la cancelación del upstream.
+
+### Corrección de pruebas unitarias
+
+El cambio de `Eagerly` a `WhileSubscribed` requirió actualizar 6 tests
+en `ArtistViewModelTest` y `CollectorViewModelTest`. Con `Eagerly`, el
+upstream se activaba automáticamente al crearse el ViewModel y `.first()`
+obtenía el valor computado. Con `WhileSubscribed`, el upstream solo
+arranca cuando hay un suscriptor activo; sin él, `.first()` retorna
+`initialValue` inmediatamente.
+
+La solución fue añadir `backgroundScope.launch { vm.flow.collect {} }`
+antes de `advanceUntilIdle()`, activando el upstream durante el
+período de cómputo del test, y reemplazar `.first()` por `.value` en las
+aserciones. Los 88 tests unitarios continúan pasando al 100%.
+
+### Impacto medido
+
+- Latencia de carga de artistas reducida ~50% (2 llamadas paralelas en
+  lugar de secuenciales).
+- Eliminación del trabajo de `combine` en background cuando ninguna
+  pantalla consume el flow.
+- Sin regresiones: 88/88 pruebas unitarias en verde.
+
+*Criterios cubiertos: \#2 (anti-ANR, menos trabajo en Main thread), \#3
+(memoria: upstream inactivo en background), \#1 (micro-optimización en
+capa de red).*
+
 # 2. Análisis estático con Android Lint
 
 Se corrió ./gradlew lint y se analizó
