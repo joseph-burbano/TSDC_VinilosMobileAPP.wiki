@@ -10,5 +10,6 @@
   - [Estrategia de pruebas](Estrategia-de-pruebas)
 - [Sprint 2](Sprint_2)
   - [Retrospectiva Sprint 1](Retrospectiva-Sprint1)
+  - [Análisis de estimación](Analisis-Sprint1)
   - [Documento de optimizaciones](Documento-Optimizaciones)
 - [Sprint 3](Sprint_3)
