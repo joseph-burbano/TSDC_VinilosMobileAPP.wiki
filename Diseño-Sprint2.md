@@ -1,8 +1,6 @@
 # Diseño arquitectónico — VinilosApp
 
-> Documento técnico de la aplicación móvil Android `com.uniandes.vinilos`.
-> Toda diagramación está en Mermaid (renderiza nativo en GitHub) para que el documento
-> y el código permanezcan coherentes sin pasos manuales de exportación.
+> **Documento complementario**: [Pruebas Sprint2](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Pruebas-Sprint2) — estrategia de pruebas (cubre cómo se valida cada componente descrito aquí).
 
 ## 0. Alcance del documento
 
@@ -910,3 +908,6 @@ Cuando se agregue una HU nueva:
 4. Crear su propia subsección bajo §7 con el _classDiagram_ correspondiente.
 5. Si introduce migración Room, agregar fila en §8 y aumentar `version` en `@Database`.
 6. Actualizar la tabla de trazabilidad (§9).
+7. Reflejar la nueva cobertura en [Pruebas Sprint2](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Pruebas-Sprint2) — al menos 1 test JVM + 1 Compose Test + 1 escenario Kraken por HU (criterio § 11.1 de la estrategia).
+
+---
