@@ -1,6 +1,5 @@
 ## Burndown Chart
-<img width="1448" height="1086" alt="image" src="https://github.com/user-attachments/assets/b053b8fe-edb8-44e2-952b-1f213135a399" />
-
+![alt](https://github.com/user-attachments/assets/a4c8d2a9-b6de-4a7d-801b-a50ec98083de)
 # Conclusiones y reflexiones del Sprint 1
 
 ## Conclusiones
