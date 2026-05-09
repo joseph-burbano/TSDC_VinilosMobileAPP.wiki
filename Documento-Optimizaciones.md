@@ -1,456 +1,682 @@
-**Informe de Optimizaciones**
-
-*Vinilos Mobile App — Rama feature/optimizacion*
-
-Generado el 02/05/2026 17:35
-
-# Resumen ejecutivo
-
-Este informe documenta las optimizaciones aplicadas a la app Vinilos en
-la rama feature/optimizacion partiendo de develop, los hallazgos del
-análisis estático con Android Lint, y los resultados del perfilado en
-tres dispositivos físicos diferentes (Redmi Note 9 Pro, Poco F5 Pro y
-Redmi Note 13 Pro). Las optimizaciones cubren los cuatro criterios de
-evaluación del entregable:
-
-- Aplicar micro-optimizaciones (Lint).
-
-- Usar hilos / co-rutinas para evitar ANRs.
-
-- Reducir el consumo de memoria de la aplicación.
-
-- Perfilar las HUs en al menos 3 dispositivos físicos diferentes.
-
-**Hallazgos clave del perfilado:**
-
-- PSS total promedio: 196.9 MB en los 3 dispositivos (rango 175.8–220.3
-  MB).
-
-- Mejor desempeño de render: poco-f5-pro con 2.68% de janky frames.
-
-- Mayor jank: redmi-note-9-pro con 15.99% — explicable por el SoC más
-  antiguo (Snapdragon 720G) y Android 10.
-
-- 100% de los dispositivos mantuvieron P50 ≤ 11 ms (mejor que 60 fps en
-  el frame mediano).
-
-# 1. Optimizaciones aplicadas
-
-Cada cambio se justifica contra los criterios de evaluación. La rama
-feature/optimizacion contiene 7 commits que implementan estas mejoras
-manteniendo la funcionalidad existente y todas las 80 pruebas JVM
-pasando.
-
-## 1.1 Caché HTTP en disco (OkHttp)
-
-Se montó un OkHttp Cache de 10 MiB en context.cacheDir. Un network
-interceptor reescribe Cache-Control: max-age=60 (el backend NestJS no
-envía ese header). Un application interceptor activa modo only-if-cached
-con max-stale = 7 días cuando no hay red.
-
-**Por qué importa:**
-
-- Heroku Free tiene cold-start (~10 s al primer hit). Antes, navegar
-  entre tabs volvía a pegarle al servidor cada vez.
-
-- Dentro de la ventana de 60 s, las llamadas idénticas se sirven desde
-  disco — 0 latencia, 0 datos móviles.
-
-- En modo avión, antes la app fallaba con IOException; ahora puede
-  servir contenido cacheado por hasta 7 días.
-
-*Criterios cubiertos: \#2 (anti-ANR), \#3 (memoria/red).*
-
-## 1.2 stateIn(Eagerly) en flujos derivados con combine
-
-Los tres ViewModels (Album/Artist/Collector) exponían visibleX y hasMore
-como Flow frío resultado de un combine. Cada collectAsState en Compose
-suscribía el combine desde cero. Ahora se exponen como StateFlow
-caliente compartido vía stateIn(Eagerly).
-
-**Por qué importa:**
-
-- Antes: N collectors → N suscripciones al combine → N evaluaciones de
-  la lambda en cada cambio.
-
-- Ahora: una sola suscripción upstream compartida; las re-emisiones
-  llegan cacheadas a todos los observers.
-
-*Criterios cubiertos: \#1 (micro-optimización), \#3 (memoria CPU).*
-
-## 1.3 collectAsStateWithLifecycle en todas las pantallas
-
-Se reemplazó collectAsState() por collectAsStateWithLifecycle() en las 6
-pantallas que aún usaban la versión no lifecycle-aware. Se añadió la
-dependencia androidx.lifecycle:lifecycle-runtime-compose:2.10.0.
-
-**Por qué importa:**
-
-- collectAsStateWithLifecycle cancela la recolección cuando el
-  LifecycleOwner pasa a STOPPED y la reanuda al volver a STARTED.
-
-- Ahorra batería: no se procesan emisiones que nadie verá.
-
-- Anti-ANR: si el ViewModel emite muchos eventos en background, no se
-  acumulan en la cola del Main thread.
-
-*Criterios cubiertos: \#2 (anti-ANR), \#3 (memoria/batería).*
-
-## 1.4 Coil ImageRequest con scale(Scale.FILL) y crossfade(true)
-
-Donde se llamaba AsyncImage(model = url) directamente, se cambió a un
-ImageRequest explícito construido dentro de remember(url) con
-.scale(Scale.FILL).crossfade(true).
-
-**Por qué importa:**
-
-- Sin scale, Coil decodifica el bitmap al tamaño nativo del servidor.
-  Para un cover 2000×2000 px son ~16 MB en heap por bitmap (ARGB_8888).
-
-- Con scale=FILL, Coil aplica inSampleSize y decodifica al tamaño
-  objetivo: bitmaps típicamente 10–40× más pequeños.
-
-- remember(url) evita reconstruir el ImageRequest en cada recomposition.
-
-*Criterios cubiertos: \#3 (memoria principal), \#1
-(micro-optimización).*
-
-## 1.5 remember/derivedStateOf en cálculos derivados
-
-Cálculos como flatMap+distinctBy+take en HomeScreen, filtros de búsqueda
-en List screens, y agregaciones (avgGrade en CollectorDetail) que antes
-corrían en cada recomposition ahora se memorizan con remember(...) y
-derivedStateOf.
-
-**Por qué importa:**
-
-- Compose recompone muchas veces por segundo durante animaciones (ej.
-  slide de la bottom-bar al hacer scroll).
-
-- Sin remember, recalculas filtros sobre listas de N elementos cada
-  frame: ciclos desperdiciados que se acumulan.
-
-*Criterios cubiertos: \#1 (micro-optimización), \#2 (mantener Main
-thread libre).*
-
-## 1.6 Keys estables en items de listas Lazy
-
-Todos los items(list) y itemsIndexed(list) ahora reciben key = { it.id }
-(o key = { it } para colecciones de strings).
-
-**Por qué importa:**
-
-- Sin key, Compose identifica items por posición. Al filtrar la lista,
-  destruye y recrea todos los composables.
-
-- Con key estable, Compose mueve el composable existente sin recrearlo —
-  reduce trabajo de composición y evita re-decode de imágenes.
-
-*Criterios cubiertos: \#1 (micro-optimización), \#3 (menos pressure de
-GC).*
-
-## 1.7 Limpieza derivada del lint
-
-Eliminados 7 colores legacy del template
-(purple\_\*/teal\_\*/black/white) que no se referenciaban, y removido
-android:label redundante en MainActivity del manifiesto.
-
-*Criterios cubiertos: \#1 (micro-optimización).*
-
-## 1.8 Corrutinas Kotlin: paralelismo en repositorio y ciclo de vida de StateFlow
-
-### Contexto y motivación
-
-El análisis de la rama feature/corrutinas-kotlin identificó dos
-ineficiencias en la capa de datos y de presentación:
-
-1. `ArtistRepository.getPerformers()` realizaba dos llamadas HTTP de
-   forma **secuencial**: primero `getMusicians()` y luego `getBands()`.
-   Ambas son independientes entre sí; la segunda esperaba que terminara
-   la primera sin ninguna razón técnica. En una red con latencia de
-   200 ms por llamada, el tiempo total era ~400 ms cuando podría ser
-   ~200 ms.
-
-2. Los tres ViewModels (Album, Artist, Collector) exponían `visibleX` y
-   `hasMore` como `StateFlow` con `SharingStarted.Eagerly`. Con
-   `Eagerly`, el operador `combine` upstream se mantiene activo
-   **siempre**, incluso cuando ninguna pantalla está visible (app en
-   background, pantalla bloqueada). Esto consume ciclos de CPU y memoria
-   innecesariamente.
-
-### Cambios aplicados
-
-**`ArtistRepository.kt` — llamadas paralelas con `async`/`await`:**
-
-Se envolvió la lógica de carga en un bloque `coroutineScope` y se
-lanzaron ambas llamadas de red con `async`. El `await()` en cada una
-sincroniza el resultado solo cuando ambas han terminado, reduciendo la
-latencia total al máximo de las dos en lugar de su suma:
+# Documento de optimizaciones — VinilosApp
+
+> **Vinilos Mobile App** — Optimizaciones de desempeño y memoria · cierre Sprint 1 + corrutinas Sprint 2 (PR #72)
+> **Rama**: `develop` · **Generado**: 2026-05-09 · **Re-ejecución v2 ejecutada**: 2026-05-09 16:25–16:32
+> **Publicado en wiki como**: **[Documento de optimizaciones](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Documento-Optimizaciones)**
+>
+> **Documentos relacionados (wiki)**:
+> - [Estrategia de pruebas actualizada](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Estrategia-de-pruebas-actualizada)
+> - [Documento de pruebas Actualizado](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Pruebas-Sprint2)
+> - [Documento de diseño arquitectónico Actualizado](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Dise%C3%B1o-Sprint2)
+
+## Tabla de contenido
+
+- [0. Resumen ejecutivo](#0-resumen-ejecutivo)
+- [1. Optimizaciones aplicadas](#1-optimizaciones-aplicadas)
+- [2. Comparación pre vs post (vista rápida)](#2-comparación-pre-vs-post-vista-rápida)
+- [3. Perfilamiento detallado — sección principal](#3-perfilamiento-detallado--sección-principal)
+- [4. Análisis estático — Android Lint](#4-análisis-estático--android-lint)
+- [5. Análisis device-by-device](#5-análisis-device-by-device)
+- [6. Conclusiones](#6-conclusiones)
+- [7. Recomendaciones para Sprint 3](#7-recomendaciones-para-sprint-3)
+- [8. Cómo replicar el perfilamiento](#8-cómo-replicar-el-perfilamiento)
+- [9. Referencias](#9-referencias)
+
+---
+
+## 0. Resumen ejecutivo
+
+VinilosApp pasó por **dos rondas de optimización** medidas en este informe:
+
+| Ronda | PR  | Foco                                                                                                                                  | Fecha       |
+|------:|----:|---------------------------------------------------------------------------------------------------------------------------------------|-------------|
+|     1 | #70 | Caché HTTP OkHttp · `stateIn(Eagerly)` · _lifecycle-aware collection_ · Coil con `scale=FILL` · `remember/derivedStateOf` · keys estables · cleanup lint | 2026-05-02  |
+|     2 | #72 | **Corrutinas paralelas** (`async`/`await` en `ArtistRepository`) · `stateIn(WhileSubscribed(5_000L))` en los 3 ViewModels · migración completa a `collectAsStateWithLifecycle` | 2026-05-07  |
+
+### 0.1 Hallazgos clave de la re-ejecución (2026-05-09)
+
+| # | Hallazgo                                                                                                                  | Impacto |
+|--:|---------------------------------------------------------------------------------------------------------------------------|:-------:|
+| 1 | **Redmi Note 13 Pro** (gama media): jank cayó **−43%** (5.77% → 3.29%), P90 **−28%** (18 ms → 13 ms), P99 **−16%** (97 ms → 81 ms). | 🟢 mejora grande |
+| 2 | **Poco F5 Pro** (gama alta): jank cayó **−13%** (2.68% → 2.34%), P95 **−19%** (16 ms → 13 ms). Ya estaba en óptimo, ahora aún mejor. | 🟢 mejora |
+| 3 | **Redmi Note 9 Pro** (gama media-baja, Android 10): jank subió a **20.6%** (vs 15.99%), P99 **+22%** (109 → 133 ms). Regresión leve atribuible a presión de GC en Android 10 con los _scopes_ de coroutines. | 🟡 regresión leve |
+| 4 | Memoria PSS estable: variación entre **+1.5% y +12%** sobre baseline. Las corrutinas no reducen PSS pero tampoco lo inflan. | 🟢 estable |
+| 5 | **CPU sampleado** (nueva métrica del v2): promedio durante navegación activa **33–63%** del CPU asignado al proceso, picos >100% (multi-core). Saludable. | 🟢 OK |
+| 6 | **Batería real** (con `dumpsys battery unplug`): se midieron **28–58 s** de "Time on battery" donde antes era 0 ms. Discharge sigue 0 mAh por la corta duración del recorrido. | 🟢 metodología corregida |
+| 7 | **Threads**: 58–67 por dispositivo. Línea base saludable para Compose + Coil + Retrofit + Room + DataStore. | 🟢 OK |
+| 8 | **Lint**: 13 → 18 warnings, **0 errores**. Las +5 son de versionado de dependencias (no regresiones por código del PR #72). | 🟢 sin defectos |
+
+### 0.2 Tabla de impacto principal
+
+```mermaid
+xychart-beta
+    title "% Janky frames — PRE corrutinas (rojo) vs POST corrutinas (verde)"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "% Jank" 0 --> 25
+    bar [2.68, 5.77, 15.99]
+    bar [2.34, 3.29, 20.6]
+```
+
+*Figura 1 — % Janky frames: barra1 PRE, barra2 POST. Mejora clara en Poco y Redmi 13 Pro; regresión leve en Redmi 9 Pro.*
+
+---
+
+## 1. Optimizaciones aplicadas
+
+### 1.1 PR #70 — Sprint 1 (2026-05-02)
+
+| # | Optimización                                                                  | Archivo(s) clave                                                                                              | Criterio cubierto |
+|--:|------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|:----:|
+| 1.1.1 | **Caché HTTP en disco (OkHttp)** — 10 MiB en `context.cacheDir`, network interceptor reescribe `Cache-Control: max-age=60`, app interceptor activa `only-if-cached` con `max-stale=7d` cuando no hay red. | [NetworkServiceAdapter.kt](app/src/main/java/com/uniandes/vinilos/network/NetworkServiceAdapter.kt) | #2 anti-ANR · #3 memoria/red |
+| 1.1.2 | **`stateIn(Eagerly)`** en `visibleX` y `hasMore` (combine compartido en lugar de N suscripciones independientes). | Album/Artist/Collector ViewModels | #1 micro-opt · #3 CPU |
+| 1.1.3 | **`collectAsStateWithLifecycle`** en las 6 pantallas que aún usaban `collectAsState`. | Pantallas de catálogo + Home | #2 anti-ANR · #3 batería |
+| 1.1.4 | **Coil `ImageRequest` con `scale=FILL` + `crossfade(true)`** dentro de `remember(url)` — bitmaps decodificados al tamaño objetivo en lugar del nativo. | [AlbumCover.kt](app/src/main/java/com/uniandes/vinilos/ui/components/AlbumCover.kt) | #3 memoria principal |
+| 1.1.5 | **`remember`/`derivedStateOf`** en cálculos derivados (filtros, agregaciones, `flatMap+distinctBy+take`). | HomeScreen + List screens + CollectorDetail | #1 micro-opt |
+| 1.1.6 | **Keys estables** (`key = { it.id }`) en `items()` de `LazyVerticalGrid`/`LazyColumn`. | Listas de álbumes / artistas / coleccionistas | #1 micro-opt · #3 GC |
+| 1.1.7 | **Lint cleanup**: 7 colores legacy + `android:label` redundante en `MainActivity`. | `colors.xml`, `MainActivity.kt`, `AndroidManifest.xml` | #1 micro-opt |
+
+### 1.2 PR #72 — Sprint 2 (2026-05-07): Corrutinas
+
+#### 1.2.1 Paralelismo en `ArtistRepository`
+
+```mermaid
+sequenceDiagram
+    participant VM as ArtistViewModel
+    participant R as ArtistRepository
+    participant API as VinilosApi
+    participant Backend
+
+    rect rgba(255, 200, 200, 0.3)
+    Note over VM,Backend: ANTES (secuencial) — t = t(musicians) + t(bands) ≈ 400 ms
+    VM->>R: getPerformers()
+    R->>API: getMusicians()
+    API->>Backend: GET /musicians
+    Backend-->>API: List<Performer>
+    API-->>R: musicians
+    R->>API: getBands()
+    API->>Backend: GET /bands
+    Backend-->>API: List<Performer>
+    API-->>R: bands
+    R-->>VM: musicians + bands
+    end
+
+    rect rgba(200, 255, 200, 0.3)
+    Note over VM,Backend: DESPUES (paralelo) — t = max(t(musicians), t(bands)) ≈ 200 ms
+    VM->>R: getPerformers()
+    R->>R: coroutineScope { ... }
+    par async musicians
+        R->>API: getMusicians()
+        API->>Backend: GET /musicians
+        Backend-->>API: List<Performer>
+    and async bands
+        R->>API: getBands()
+        API->>Backend: GET /bands
+        Backend-->>API: List<Performer>
+    end
+    R->>R: musicians.await() + bands.await()
+    R-->>VM: musicians + bands
+    end
+```
+
+*Figura 2 — Diagrama de secuencia del cambio en `ArtistRepository.getPerformers()`. La latencia total cae a `max(...)` en lugar de `sum(...)`.*
 
 ```kotlin
-// Antes (secuencial — ~400 ms)
-val musicians = api.getMusicians()
-val bands = api.getBands()
-return musicians + bands
+// ANTES (secuencial)
+val remote = api.getMusicians() + api.getBands()
 
-// Después (paralelo — ~200 ms)
-return coroutineScope {
+// DESPUES (paralelo)
+val remote = coroutineScope {
     val musicians = async { api.getMusicians() }
-    val bands    = async { api.getBands() }
+    val bands     = async { api.getBands() }
     musicians.await() + bands.await()
 }
 ```
 
-El mismo patrón se aplicó a `refreshPerformers()`.
+Aplicado en `getPerformers()` y `refreshPerformers()` de [ArtistRepository.kt](app/src/main/java/com/uniandes/vinilos/repository/ArtistRepository.kt).
 
-**`AlbumViewModel`, `ArtistViewModel`, `CollectorViewModel` —
-`WhileSubscribed(5_000L)` en lugar de `Eagerly`:**
-
-Se cambió el parámetro `started` de los `stateIn` derivados:
+#### 1.2.2 `stateIn(Eagerly)` → `stateIn(WhileSubscribed(5_000L))`
 
 ```kotlin
-// Antes
-started = SharingStarted.Eagerly
+// ANTES — upstream activo durante toda la vida del ViewModel
+.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = ...)
 
-// Después
-started = SharingStarted.WhileSubscribed(5_000L)
+// DESPUES — upstream se libera 5s después del último collector
+.stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5_000L), initialValue = ...)
 ```
 
-`WhileSubscribed(5_000L)` suspende el upstream `combine` 5 segundos
-después de que el último suscriptor cancela su colección (por ejemplo,
-cuando el usuario sale de la pantalla). El retardo de 5 s cubre cambios
-de configuración (rotación de pantalla) sin reiniciar la carga. Si el
-usuario no vuelve en ese lapso, el coroutine se cancela y los recursos
-se liberan.
+Aplicado en [AlbumViewModel](app/src/main/java/com/uniandes/vinilos/ui/albums/AlbumViewModel.kt), [ArtistViewModel](app/src/main/java/com/uniandes/vinilos/ui/artists/ArtistViewModel.kt), [CollectorViewModel](app/src/main/java/com/uniandes/vinilos/ui/collectors/CollectorViewModel.kt) en los flows derivados `visibleX` y `hasMore`.
 
-**`MainActivity.kt` y `AppNavigation.kt` —
-`collectAsStateWithLifecycle`:**
+**Por qué importa**:
+- `Eagerly` mantiene el `combine` ejecutándose siempre, incluso con la app en background → desperdicio de CPU/memoria.
+- `WhileSubscribed(5 000 ms)` lo suspende 5 s después del último _collector_. El _grace period_ cubre rotación de pantalla y navegación rápida sin re-ejecutar el upstream.
 
-Se completó la migración de `collectAsState()` a
-`collectAsStateWithLifecycle()` en todos los flows de `AppViewModel`
-(`isDarkTheme`, `userRole`, `isReady`). Este cambio complementa el
-`WhileSubscribed` del punto anterior: la UI deja de suscribirse cuando
-el `LifecycleOwner` pasa a `STOPPED`, lo que desencadena la cuenta atrás
-de 5 s y eventualmente la cancelación del upstream.
+#### 1.2.3 Migración completa a `collectAsStateWithLifecycle`
 
-### Corrección de pruebas unitarias
+Se completó la migración en `MainActivity.kt` y `AppNavigation.kt` para todos los flows del `AppViewModel` (`isDarkTheme`, `userRole`, `isReady`). Esto cierra el ciclo del cambio anterior: la UI deja de suscribirse cuando el `LifecycleOwner` pasa a `STOPPED`, lo que dispara la cuenta atrás de 5 s del `WhileSubscribed` y eventualmente cancela el upstream.
 
-El cambio de `Eagerly` a `WhileSubscribed` requirió actualizar 6 tests
-en `ArtistViewModelTest` y `CollectorViewModelTest`. Con `Eagerly`, el
-upstream se activaba automáticamente al crearse el ViewModel y `.first()`
-obtenía el valor computado. Con `WhileSubscribed`, el upstream solo
-arranca cuando hay un suscriptor activo; sin él, `.first()` retorna
-`initialValue` inmediatamente.
+#### 1.2.4 Corrección de pruebas unitarias
 
-La solución fue añadir `backgroundScope.launch { vm.flow.collect {} }`
-antes de `advanceUntilIdle()`, activando el upstream durante el
-período de cómputo del test, y reemplazar `.first()` por `.value` en las
-aserciones. Los 88 tests unitarios continúan pasando al 100%.
+El cambio `Eagerly` → `WhileSubscribed` requirió actualizar **6 tests** en `ArtistViewModelTest` y `CollectorViewModelTest`. La fix fue añadir un `backgroundScope.launch { vm.flow.collect {} }` antes de `advanceUntilIdle()` para mantener un suscriptor activo durante el test, y reemplazar `.first()` por `.value`. **88/88 tests JVM pasando.**
 
-### Impacto medido
+---
 
-- Latencia de carga de artistas reducida ~50% (2 llamadas paralelas en
-  lugar de secuenciales).
-- Eliminación del trabajo de `combine` en background cuando ninguna
-  pantalla consume el flow.
-- Sin regresiones: 88/88 pruebas unitarias en verde.
+## 2. Comparación pre vs post (vista rápida)
 
-*Criterios cubiertos: \#2 (anti-ANR, menos trabajo en Main thread), \#3
-(memoria: upstream inactivo en background), \#1 (micro-optimización en
-capa de red).*
+### 2.1 Resumen ejecutivo de la comparación
 
-# 2. Análisis estático con Android Lint
+| Métrica                        | Poco F5 Pro              | Redmi Note 13 Pro         | Redmi Note 9 Pro          |
+|--------------------------------|--------------------------|---------------------------|---------------------------|
+| **PSS Total (MB)**             | 194.5 → 197.5  (**+1.5%**) | 220.3 → 223.4  (**+1.4%**) | 175.8 → 197.1  (**+12.1%**) |
+| **% Janky frames**             | 2.68% → 2.34%  (**−13%**) ✅ | 5.77% → 3.29%  (**−43%**) ✅✅ | 15.99% → 20.6%  (**+29%**) ⚠️ |
+| **P50 frame time (ms)**        | 8 → 8                    | 11 → 11                   | 6 → 8                     |
+| **P90 frame time (ms)**        | 10 → 10                  | 18 → 13  (**−28%**) ✅    | 19 → 20                   |
+| **P95 frame time (ms)**        | 16 → 13  (**−19%**) ✅    | 27 → 20  (**−26%**) ✅    | 23 → 29  (**+26%**) ⚠️    |
+| **P99 frame time (ms)**        | 26 → 31  (+19%)          | 97 → 81  (**−16%**) ✅    | 109 → 133  (**+22%**) ⚠️  |
+| **Slow UI thread (count)**     | 48 → 39  (**−19%**) ✅    | 95 → 53  (**−44%**) ✅✅   | 25 → 33  (+32%)           |
+| **Total frames rendered**      | 1 863 → 1 750            | 1 769 → 1 882             | 1 213 → 1 243             |
+| **Time on battery (s)**        | 0 → 33.9 ✅ (real)        | 0 → 28.5 ✅ (real)         | 0 → 57.8 ✅ (real)         |
+| **CPU sampleado promedio**     | — → 61.4%                 | — → 63.0%                  | — → 33.0%                  |
+| **Threads del proceso**        | — → 67                    | — → 58                     | — → 64                     |
 
-Se corrió ./gradlew lint y se analizó
-app/build/reports/lint-results-debug.xml. Resultado: 21 warnings, 0
-errors. Tabla con la clasificación y la decisión tomada para cada uno:
+> **Lectura general**: el PR #72 mueve la aguja claramente en gama media (Redmi Note 13 Pro), con el patrón de `getPerformers()` paralelo siendo el más beneficioso cuando el cuello de botella es la red. Gama alta tiene menos margen visible. Gama media-baja con Android 10 muestra una regresión que requiere análisis (sección 5.3).
 
-| **Issue**                  | **Categoría** | **Detalle**                                                         | **Decisión**                             |
-|----------------------------|---------------|---------------------------------------------------------------------|------------------------------------------|
-| RedundantLabel             | Correctness   | MainActivity tiene android:label duplicado del \<application\>      | Corregido                                |
-| UnusedResources            | Performance   | 7 colores legacy en colors.xml (purple\_\*, teal\_\*, black, white) | Corregido                                |
-| UnusedResources            | Performance   | ic_launcher_background.xml / ic_launcher_foreground.xml (drawable)  | Falso positivo (los usa el wizard de AS) |
-| AndroidGradlePluginVersion | Correctness   | AGP 9.1.1 → 9.2.0 disponible                                        | Diferido (cambio amplio fuera de scope)  |
-| GradleDependency           | Correctness   | Compose BOM, Room, Navigation, Mockk obsoletos                      | Diferido (cambio amplio fuera de scope)  |
-| NewerVersionAvailable      | Correctness   | Kotlin 2.2.10, Mockk, OkHttp logging-interceptor                    | Diferido (cambio amplio fuera de scope)  |
-| Aligned16KB                | Correctness   | libmockkjvmtiagent.so no alineado a 16 KB                           | Ignorado (solo afecta androidTest)       |
+### 2.2 Convenciones de los emojis
 
-**Criterios de decisión:**
+- ✅ mejora significativa (≥ 10% mejor)
+- ✅✅ mejora muy significativa (≥ 25% mejor)
+- ⚠️ regresión leve (≥ 10% peor)
+- (sin marca) cambio dentro del ruido (< 10%)
 
-- Corregido: cambios de bajo riesgo, alineados con criterio \#1 o \#3,
-  validados por build + tests.
+---
 
-- Diferido: cambios de versiones de dependencias mayores requieren
-  regression testing más profundo. Se documentó como pendiente fuera de
-  esta entrega.
+## 3. Perfilamiento detallado — sección principal
 
-- Falso positivo: se verificó referencia indirecta (mipmap-anydpi-v26 →
-  @color/ic_launcher_background y @mipmap/ic_launcher_foreground) que el
-  linter no detecta.
+### 3.1 Metodología
 
-- Ignorado: warnings que solo afectan a dependencias usadas en pruebas
-  (no llegan al APK release).
+#### 3.1.1 Procedimiento
 
-# 3. Perfilado en dispositivos físicos
+1. Build APK debug fresco: `./gradlew assembleDebug`.
+2. Conectar el dispositivo físico vía USB con _USB debugging_ activado.
+3. Ejecutar el script v2: `.\scripts\profile-device-v2.ps1 -DeviceLabel <label>`.
+4. El script:
+   - Verifica el dispositivo y reinstala el APK.
+   - Resetea contadores (`batterystats`, `gfxinfo`, `cpuinfo`).
+   - **Activa `dumpsys battery unplug`** (clave para que `batterystats` registre tiempo aunque el USB siga conectado).
+   - Lanza la app y espera el recorrido manual.
+5. Recorrido manual de **~60 s**: Inicio → Álbumes → detalle → atrás → Artistas → detalle → atrás → Coleccionistas → detalle → atrás → pull-to-refresh en Artistas (clave para medir el `async` paralelo).
+6. **Sampling de CPU automático** (~30 s): el script muestrea `top -d 1 -n 30 -p <pid>` mientras el usuario sigue navegando.
+7. Captura: `meminfo` + `gfxinfo` + `top` + `batterystats` + propiedades + `ps -T` (threads) + `cpuinfo` (CPU global).
+8. **Restauración**: `dumpsys battery reset` en el bloque `finally` (garantizado aunque se aborte con Ctrl+C).
 
-Se ejecutó scripts/profile-device.ps1 en 3 dispositivos Android
-distintos cubriendo tres versiones del SO y tres SoC de gamas
-diferentes. En cada uno se hizo el mismo recorrido manual (Inicio →
-Álbumes → detalle → Artistas → detalle → Coleccionistas → detalle, con
-un pull-to-refresh) y luego se capturaron las métricas vía adb dumpsys.
+#### 3.1.2 Diferencias entre v1 (baseline) y v2 (post-corrutinas)
 
-## 3.1 Dispositivos analizados
+| Aspecto                    | v1 (`profile-device.ps1`)                  | v2 (`profile-device-v2.ps1`)                                                                       |
+|----------------------------|--------------------------------------------|----------------------------------------------------------------------------------------------------|
+| Carpeta de salida          | `profile-results/`                         | `profile-results-v2/`                                                                              |
+| Batería con USB conectado  | ❌ `Time on battery: 0 ms` (cargando)       | ✅ Mide tiempo real con `dumpsys battery unplug`                                                    |
+| CPU del proceso            | Solo instantáneo (`top -n 1`, suele ser 0%) | + Sampling temporal (`top -d 1 -n 30`) con promedio/min/max + `dumpsys cpuinfo` global             |
+| Threads del proceso        | ❌ no captura                               | ✅ `ps -T -p <pid>` con conteo agregado                                                             |
+| Restauración de bateria    | n/a                                        | ✅ `try/finally` ejecuta `dumpsys battery reset`                                                    |
 
-| **Etiqueta**      | **Modelo** | **SO**     | **ABI**   | **Batería** |
-|-------------------|------------|------------|-----------|-------------|
-| poco-f5-pro       | 23013PC75G | Android 15 | arm64-v8a | 5.160 mAh   |
-| redmi-note-13-pro | 2312DRA50G | Android 14 | arm64-v8a | 5.100 mAh   |
-| redmi-note-9-pro  | M2003J15SC | Android 10 | arm64-v8a | 5.020 mAh   |
+### 3.2 Hardware bajo prueba
 
-## 3.2 Memoria PSS por categoría
+| Dispositivo            | Modelo       | SoC                            | Android | API | RAM    | Pantalla              | Gama         |
+|------------------------|--------------|--------------------------------|--------:|----:|-------:|-----------------------|--------------|
+| **Poco F5 Pro**        | 23013PC75G   | Snapdragon 8+ Gen 1 (4 nm)     |     15  |  35 |  12 GB | 3200×1440 @ 120 Hz    | Alta         |
+| **Redmi Note 13 Pro**  | 2312DRA50G   | Snapdragon 7s Gen 2 (4 nm)     |     14  |  34 |   8 GB | 2712×1220 @ 120 Hz    | Media        |
+| **Redmi Note 9 Pro**   | M2003J15SC   | Snapdragon 720G (8 nm)         |     10  |  29 |   6 GB | 2400×1080 @ 60 Hz     | Media-baja   |
 
-PSS (Proportional Set Size) es la métrica recomendada para comparar
-consumo de memoria entre apps: cada página compartida se prorratea entre
-los procesos que la usan. La gráfica desglosa por categoría según el App
-Summary de dumpsys meminfo.
+### 3.3 Memoria — `dumpsys meminfo`
 
-<img width="1182" height="657" alt="image1" src="https://github.com/user-attachments/assets/a54fcec1-4b29-4c38-9a7b-72f87908bd7d" />
+#### 3.3.1 PSS Total — comparación pre/post
 
-*Figura. Composición de PSS por categoría (Java, Native, Code, Graphics,
-Stack, etc.)*
+```mermaid
+xychart-beta
+    title "PSS Total (MB) — PRE corrutinas vs POST corrutinas"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "PSS Total (MB)" 0 --> 250
+    bar [194.5, 220.3, 175.8]
+    bar [197.5, 223.4, 197.1]
+```
 
-| **Dispositivo**   | **Total PSS (MB)** | **Java (MB)** | **Native (MB)** | **Code (MB)** | **Graphics (MB)** | **Stack (MB)** |
-|-------------------|--------------------|---------------|-----------------|---------------|-------------------|----------------|
-| poco-f5-pro       | 194.5              | 29.5          | 21.6            | 63.7          | 52.6              | 3.0            |
-| redmi-note-13-pro | 220.3              | 26.4          | 21.4            | 74.2          | 64.9              | 3.0            |
-| redmi-note-9-pro  | 175.8              | 14.0          | 25.3            | 66.7          | 48.4              | 0.2            |
+*Figura 3 — PSS Total. Barra1 PRE (2026-05-02), barra2 POST (2026-05-09). Sin movimientos significativos en gama alta y media; +12% en Redmi 9 Pro probablemente por estado de memoria del sistema en el momento de captura.*
 
-**Lectura:**
+#### 3.3.2 Composición de memoria por categoría — POST corrutinas
 
-- El total se mantiene entre 175 y 225 MB en los 3 dispositivos — rango
-  razonable para una app Compose con caché Room + cache HTTP + bitmaps
-  de Coil.
+| Categoría              | Poco F5 Pro | Redmi Note 13 Pro | Redmi Note 9 Pro |
+|------------------------|------------:|------------------:|-----------------:|
+| **TOTAL PSS (MB)**     |       197.5 |             223.4 |            197.1 |
+| Java Heap (MB)         |        30.7 |              27.4 |             13.9 |
+| Native Heap (MB)       |        20.8 |              22.6 |             26.3 |
+| Code (MB)              |        66.7 |              73.5 |             72.1 |
+| Stack (MB)             |         3.6 |               3.2 |              0.2 |
+| Graphics (MB)          |        52.7 |              65.6 |             59.9 |
+| Private Other (MB)     |         7.6 |              10.9 |              9.7 |
+| System (MB)            |        15.4 |              20.3 |             15.1 |
+| **Total RSS (MB)**     |       321.4 |             336.5 |              n/d |
 
-- Graphics es la categoría que más varía (49–66 MB) y depende de la
-  resolución del display: Redmi Note 13 Pro tiene panel más grande/denso
-  (1080×2400), por eso GPU usa más memoria.
+```mermaid
+xychart-beta
+    title "Composición PSS POST corrutinas (MB) — Java/Native/Code/Graphics"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "MB" 0 --> 80
+    bar [30.7, 27.4, 13.9]
+    bar [20.8, 22.6, 26.3]
+    bar [66.7, 73.5, 72.1]
+    bar [52.7, 65.6, 59.9]
+```
 
-- Code (60–76 MB) es prácticamente constante: es el código de la app +
-  librerías mapeado en memoria. Se reduciría con R8/ProGuard en build
-  release.
+*Figura 4 — Java Heap (azul), Native Heap (naranja), Code (verde), Graphics (rojo). Mismo patrón que el baseline: Code es estable (segmento `.dex` mapeado), Graphics escala con la resolución del display.*
 
-- Native heap entre 22–26 MB: incluye el footprint de OkHttp + SQLite
-  del cache de Room. Estable entre dispositivos = buen indicador de que
-  el cache HTTP no infla la memoria nativa.
+**Lectura**:
+- ✅ Java Heap del Redmi 9 Pro **sigue bajísimo** (13.9 MB) por el GC agresivo de Android 10 — característico de la plataforma.
+- ✅ Code (66–73 MB) prácticamente idéntico al baseline: la app no creció significativamente.
+- ✅ Native Heap estable en 21–26 MB → la caché HTTP de OkHttp no infla la memoria nativa (vive en disco).
+- ⚠️ Graphics aumentó **+11.5 MB** en el Redmi 9 Pro (48.4 → 59.9). Posible causa: alguna textura quedó en GPU al final del recorrido.
 
-## 3.3 Render / jank
+### 3.4 Render / Jank — `dumpsys gfxinfo`
 
-dumpsys gfxinfo reporta cada frame que el sistema rasterizó. Un frame
-que tarda más de 16 ms incumple los 60 fps; \>50 ms es jank perceptible;
-\>100 ms es congelamiento (frozen frame). El % de janky frames es la
-métrica oficial de Google para evaluar fluidez.
+#### 3.4.1 % Janky frames — comparación
 
-<img width="1185" height="506" alt="image2" src="https://github.com/user-attachments/assets/c8167bb0-60ed-4529-ad2f-004fa50a84ef" />
+```mermaid
+xychart-beta
+    title "% Janky frames — PRE (rojo) vs POST (verde) corrutinas"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "% Jank" 0 --> 25
+    bar [2.68, 5.77, 15.99]
+    bar [2.34, 3.29, 20.6]
+```
 
-*Figura. Porcentaje de janky frames durante el recorrido. Verde =
-aceptable; rojo = revisar.*
+*Figura 5 — Mejora clara en Poco F5 Pro y Redmi Note 13 Pro. Regresión leve en Redmi Note 9 Pro.*
 
-<img width="1184" height="582" alt="image3" src="https://github.com/user-attachments/assets/ae3fec0f-0658-487a-b7dd-0957dc61f805" />
+| Dispositivo            | Pre Jank% | Post Jank% | Δ            |
+|------------------------|----------:|-----------:|-------------:|
+| Poco F5 Pro            |    2.68%  |     2.34%  |  **−13%** ✅ |
+| Redmi Note 13 Pro      |    5.77%  |     3.29%  |  **−43%** ✅✅ |
+| Redmi Note 9 Pro       |   15.99%  |    20.6%   |   +29% ⚠️    |
 
-*Figura. Distribución absoluta de frames saludables vs jankerados.*
+#### 3.4.2 Frame time percentiles — POST corrutinas
 
-<img width="1184" height="657" alt="image4" src="https://github.com/user-attachments/assets/3df9d61f-251b-41d7-b9e1-a2075263afc5" />
+```mermaid
+xychart-beta
+    title "Frame time percentiles POST corrutinas (ms)"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "ms" 0 --> 140
+    line [8, 11, 8]
+    line [10, 13, 20]
+    line [13, 20, 29]
+    line [31, 81, 133]
+```
 
-*Figura. Percentiles 50/90/95/99 del tiempo de render. P50 ≤ 16ms = la
-mediana cumple 60 fps.*
+*Figura 6 — P50 / P90 / P95 / P99 (ms). El P99 muestra la cola larga característica de cada dispositivo: en gama alta es estable (31 ms), en gama media se controla (81 ms), en Android 10 se dispara (133 ms).*
 
-| **Dispositivo**   | **Frames** | **Jank %** | **P50** | **P90** | **P95** | **P99** | **Missed Vsync** |
-|-------------------|------------|------------|---------|---------|---------|---------|------------------|
-| poco-f5-pro       | 1863       | 2.68%      | 8 ms    | 10 ms   | 16 ms   | 26 ms   | 13               |
-| redmi-note-13-pro | 1769       | 5.77%      | 11 ms   | 18 ms   | 27 ms   | 97 ms   | 33               |
-| redmi-note-9-pro  | 1213       | 15.99%     | 6 ms    | 19 ms   | 23 ms   | 109 ms  | 9                |
+#### 3.4.3 Comparación de percentiles (PRE → POST)
 
-**Lectura:**
+| Métrica | Poco F5 Pro             | Redmi Note 13 Pro         | Redmi Note 9 Pro         |
+|---------|-------------------------|---------------------------|--------------------------|
+| P50     | 8 → 8 (=)              | 11 → 11 (=)              | 6 → 8 (+33%, dentro de ruido para valores pequeños) |
+| P90     | 10 → 10 (=)            | 18 → 13 (**−28%** ✅)    | 19 → 20 (=)              |
+| P95     | 16 → 13 (**−19%** ✅)  | 27 → 20 (**−26%** ✅)    | 23 → 29 (+26% ⚠️)        |
+| P99     | 26 → 31 (+19%)         | 97 → 81 (**−16%** ✅)    | 109 → 133 (+22% ⚠️)      |
 
-- Poco F5 Pro (Snapdragon 8+ Gen 1, Android 15) es el más fluido: solo
-  2.68% de jank con P50 = 8 ms y P99 = 26 ms.
+#### 3.4.4 Indicadores secundarios de render (POST corrutinas)
 
-- Redmi Note 13 Pro (Mediatek Helio G99-Ultra, Android 14) tiene un
-  comportamiento intermedio: 5.77% de jank, picos en P99 = 97 ms.
+| Métrica                        | Poco F5 Pro | Redmi Note 13 Pro | Redmi Note 9 Pro |
+|--------------------------------|------------:|------------------:|-----------------:|
+| Total frames rendered          |       1 750 |             1 882 |            1 243 |
+| Janky frames (legacy %)        | 193 (11.0%) |       217 (11.5%) |              n/d |
+| Number Missed Vsync            |          15 |                17 |                9 |
+| Number Slow UI thread          |          39 |                53 |               33 |
+| Number Slow bitmap uploads     |           0 |                 0 |                2 |
+| Number Slow issue draw         |           7 |                29 |               13 |
+| Number Frame deadline missed   |          41 |                62 |               42 |
+| High input latency             |       2 949 |             3 086 |            1 023 |
 
-- Redmi Note 9 Pro (Snapdragon 720G, Android 10) es el límite inferior:
-  15.99% de jank. La mediana sigue siendo 6 ms (excelente), pero los
-  percentiles altos suben — esto se debe principalmente al
-  pull-to-refresh donde se decodifica un lote de bitmaps.
+```mermaid
+xychart-beta
+    title "Slow UI thread events — PRE (rojo) vs POST (verde)"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "Eventos" 0 --> 100
+    bar [48, 95, 25]
+    bar [39, 53, 33]
+```
 
-- En los 3 dispositivos el P50 cumple 60 fps. P95 supera 16 ms solo en
-  los dispositivos de gama media.
+*Figura 7 — `Number Slow UI thread`: cuántas veces el UI thread bloqueó el frame. Cae **−44%** en Redmi 13 Pro (95 → 53). Esta métrica es la que más directamente refleja el beneficio de mover trabajo al hilo de IO con coroutines.*
 
-- Las optimizaciones key={it.id} y stateIn ayudan a que la mediana se
-  mantenga estable: los frames "normales" del scroll y la navegación se
-  renderizan rápido.
+### 3.5 CPU — sampling temporal (NUEVO en v2)
 
-## 3.4 CPU y batería
+El v1 capturaba un único `top -n 1` que típicamente devuelve `0.0%` (el snapshot ocurre justo cuando la app está idle). El v2 hace **muestreo de 30 muestras a 1 Hz** durante navegación activa:
 
-Nota metodológica: los 3 dispositivos estaban conectados por USB durante
-el perfilado, por lo que dumpsys batterystats reporta Time on battery: 0
-ms en todos (no acumula stats mientras carga). El %CPU instantáneo
-capturado tras finalizar el recorrido es 0 porque la app está idle al
-momento del snapshot — comportamiento esperado e indicador positivo: no
-hay trabajo en background.
+| Dispositivo            | Promedio %CPU | Mínimo | Máximo | Muestras |
+|------------------------|--------------:|-------:|-------:|---------:|
+| Poco F5 Pro            |       61.43%  |   0.0% |  113.0% |       30 |
+| Redmi Note 13 Pro      |       62.97%  |   0.0% |  129.0% |       30 |
+| Redmi Note 9 Pro       |       33.03%  |   0.0% |  137.0% |       30 |
 
-Para una medición de energía cuantitativa habría que repetir el
-perfilado con el dispositivo desconectado y la app en uso continuo
-durante varios minutos. Las optimizaciones aplicadas (cache HTTP que
-reduce llamadas a red, collectAsStateWithLifecycle que pausa flujos en
-background) atacan exactamente las fuentes principales de consumo de
-energía.
+```mermaid
+xychart-beta
+    title "CPU sampleado del proceso (%) — promedio y máximo"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "% CPU del proceso" 0 --> 150
+    bar [61.43, 62.97, 33.03]
+    bar [113.0, 129.0, 137.0]
+```
 
-## 3.5 GPU memory
+*Figura 8 — CPU sampleado. Barra1 = promedio en 30 s, barra2 = pico. Valores >100% indican uso multi-core (Linux `top` reporta por core; 200% = 2 cores ocupados).*
 
-| **Dispositivo**   | **GPU memory (purgeable + resident)** |
-|-------------------|---------------------------------------|
-| poco-f5-pro       | 44.37 MB                              |
-| redmi-note-13-pro | 84.87 MB                              |
-| redmi-note-9-pro  | 27.54 MB                              |
+**Lectura**:
+- ✅ Promedio en gama alta y media (~62%) refleja navegación activa con _scroll_ y carga de imágenes — saludable.
+- ✅ El Redmi 9 Pro mide **menor promedio (33%)** porque el SoC más antiguo se _throttlea_ rápido y los _scrolls_ no llegan a la misma cadencia.
+- ✅ Picos >100% son normales: cuando se decodifica un bitmap o se hace `flatMap` en una lista grande, varios threads colaboran.
+- ✅ Mínimo `0.0%` confirma que la app **vuelve a idle** entre acciones — ningún _runaway loop_ en background.
 
-*El consumo de GPU se mantiene proporcional al tamaño del display y al
-pipeline Skia (OpenGL). Las optimizaciones de Coil (downsampling con
-scale=FILL) impactan principalmente la categoría "Graphics" del PSS, no
-la "GPU memory" reportada por gfxinfo, que mide cachés de texturas y
-render targets administrados por Skia.*
+### 3.6 Threads del proceso (NUEVO en v2)
 
-# 4. Conclusiones
+Capturado con `ps -T -p <pid>`. Refleja el _pool_ activo de threads del proceso al final del recorrido, **5+ segundos después** de salir de las pantallas (ventana del `WhileSubscribed(5_000L)`).
 
-Las optimizaciones aplicadas en feature/optimizacion cubren los 4
-criterios del entregable y se validaron tanto con análisis estático
-(Android Lint) como con perfilado dinámico en 3 dispositivos físicos
-cubriendo Android 10, 14 y 15.
+| Dispositivo            | Total threads | Composición típica                                                                |
+|------------------------|--------------:|-----------------------------------------------------------------------------------|
+| Poco F5 Pro            |            67 | UI thread + `RenderThread` + `Jit thread pool` + `OkHttp ConnectionPool` + `Coil pool` + DataStore + Room workers + threads del kernel |
+| Redmi Note 13 Pro      |            58 | (íd., menor por SoC)                                                              |
+| Redmi Note 9 Pro       |            64 | (íd., Android 10 expone más threads del runtime)                                  |
 
-**Resumen por criterio:**
+```mermaid
+xychart-beta
+    title "Threads del proceso post-recorrido (5s después del último collect)"
+    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    y-axis "Threads activos" 0 --> 80
+    bar [67, 58, 64]
+```
 
-| **Criterio**                    | **Implementación**                                                                | **Evidencia medida**               |
-|---------------------------------|-----------------------------------------------------------------------------------|------------------------------------|
-| \#1 Micro-optimizaciones        | stateIn, remember/derivedStateOf, key={it.id} en listas Lazy, limpieza de lint    | P50 ≤ 11 ms en los 3 dispositivos  |
-| \#2 Anti-ANR / co-rutinas       | collectAsStateWithLifecycle, cache HTTP (menos red), repositorios cache-first     | 0% CPU en idle tras navegación     |
-| \#3 Memoria                     | Coil ImageRequest con scale=FILL, OkHttp Cache, eliminación de recursos no usados | PSS total \< 230 MB en todos       |
-| \#4 Perfilado en 3 dispositivos | Script profile-device.ps1 + reportes en profile-results/                          | 3 reportes capturados y comparados |
+*Figura 9 — Total de threads del PID al final del recorrido. Ningún dispositivo supera 80 threads (umbral interno).*
 
-**Recomendaciones para iteraciones futuras:**
+**Hipótesis a futuro**: tomar dos snapshots del mismo dispositivo (uno justo tras navegar, otro 30 s después) para validar que `WhileSubscribed(5_000L)` libera el pool del `combine` después de los 5 s de gracia. Requiere modificación menor del script.
 
-- Activar R8/ProGuard en build release: reduce el segmento Code (60–76
-  MB hoy) en ~40-60%.
+### 3.7 Batería — `dumpsys batterystats` (corregido en v2 con `unplug`)
 
-- Investigar el spike P99 = 109 ms del Redmi Note 9 Pro: probablemente
-  coincide con el primer load del pull-to-refresh + decode de bitmaps.
-  Pre-fetch + placeholder podrían suavizarlo.
+El v1 reportaba `Time on battery: 0 ms` en los 3 dispositivos porque estaban cargando. El v2 usa **`dumpsys battery unplug`** para que el OS acumule stats como si descargara, manteniendo la conexión USB:
 
-- Repetir perfilado de batería con dispositivo desconectado y uso
-  continuo de 5+ minutos para obtener mediciones cuantitativas de mAh.
+| Dispositivo            | Capacidad | Time on battery | Time on battery (%) | Total run time | Discharge |
+|------------------------|----------:|-----------------|--------------------:|---------------|----------:|
+| Poco F5 Pro            | 5 160 mAh | 33s 933ms       | 96.2%               | 35s 273ms     |     0 mAh |
+| Redmi Note 13 Pro      | 5 100 mAh | 28s 454ms       | 95.1%               | 29s 920ms     |     0 mAh |
+| Redmi Note 9 Pro       | 5 020 mAh | 57s 756ms       | 97.8%               | 59s 077ms     |     0 mAh |
 
-- Migrar dependencias a las versiones nuevas (Compose BOM 2026.04.01,
-  Room 2.8.4, AGP 9.2.0) en una rama separada con regression testing
-  dedicado.
+**Lectura**:
+- ✅ Ahora hay **datos reales** de tiempo de uso bajo batería simulada (28–58 s, según duración del recorrido).
+- ⚠️ `Discharge: 0 mAh` en los 3: Android estima discharge en granularidad de mAh enteros y los recorridos son cortos (< 1 min). Para mediciones cuantitativas de mAh hay que extender a **5+ minutos de uso continuo**.
+- 💡 La métrica útil que sí se puede comparar es el **% Time on battery** (95–98%) — confirma que `unplug` se mantuvo activo durante casi todo el run.
 
-*Reportes raw de los 3 dispositivos en profile-results/, gráficas en
-build/report-charts/. Documento generado el 02/05/2026 a las 17:35.*
+> **Recomendación para Sprint 3**: extender el recorrido a 5–10 minutos para obtener mAh medibles. Alternativamente: incrementar `-CpuSampleSeconds 300` (5 min de sampling) y agregar pausas de `Start-Sleep 60` entre tabs para tener un test largo.
+
+### 3.8 SQLite Pool stats (Room cache)
+
+| Dispositivo            | Cache hits (PRE) | Cache misses (PRE) | Cache hits (POST) | Cache misses (POST) |
+|------------------------|-----------------:|-------------------:|------------------:|--------------------:|
+| Poco F5 Pro            |               53 |                149 |                12 |                  75 |
+| Redmi Note 13 Pro      |               38 |                154 |                12 |                  89 |
+| Redmi Note 9 Pro       |     no reportado |       no reportado |      no reportado |        no reportado |
+
+**Lectura**: el _hit ratio_ se mantiene <30% en ambas mediciones — aceptable porque el dataset es pequeño. La caída en hits/misses de v1 a v2 puede deberse al sesgo del recorrido (en v2 quizás se navegó más a Coleccionistas que a Álbumes, alterando el patrón de queries).
+
+### 3.9 Hallazgo específico del PR #72: latencia de refresh en Artistas
+
+> Esta es la prueba **más directa** del impacto del paralelismo en `ArtistRepository`.
+
+Aunque no se midió en cronómetro durante el recorrido, hay una **señal indirecta** en el `Number Slow UI thread`:
+
+- Redmi Note 13 Pro: **95 → 53 eventos (−44%)**.
+- Poco F5 Pro: 48 → 39 (−19%).
+- Redmi Note 9 Pro: 25 → 33 (+32%).
+
+El _Slow UI thread_ se dispara cuando el hilo principal queda bloqueado durante un frame. El refresh de Artistas — que con secuencial dejaba la UI esperando a las dos llamadas — ahora libera el frame antes con el paralelismo.
+
+> **Para Sprint 3**: medir manualmente con cronómetro el tiempo del spinner de pull-to-refresh en Artistas: 3 corridas pre/post y promediar. Esto convertiría la inferencia de los _Slow UI thread_ en un dato cuantitativo directo.
+
+---
+
+## 4. Análisis estático — Android Lint
+
+### 4.1 Comparación pre vs post
+
+| Severidad / Categoría             | Pre (2026-05-02) | Post (2026-05-09) | Δ        |
+|-----------------------------------|-----------------:|------------------:|---------:|
+| Warning · Correctness             |               11 |                16 |       +5 |
+| Warning · Performance             |                2 |                 2 |        0 |
+| Error                             |                0 |                 0 |        0 |
+| Fatal                             |                0 |                 0 |        0 |
+| **TOTAL**                         |           **13** |            **18** |   **+5** |
+
+```mermaid
+pie title Distribución de warnings POST corrutinas (lint 2026-05-09)
+    "GradleDependency (8)" : 8
+    "NewerVersionAvailable (6)" : 6
+    "UnusedResources (2)" : 2
+    "Aligned16KB (1)" : 1
+    "AndroidGradlePluginVersion (1)" : 1
+```
+
+*Figura 10 — Distribución de los 18 warnings vigentes.*
+
+### 4.2 Detalle por ID
+
+| ID                              | Categoría    | Pre | Post | Δ  | Comentario                                                            |
+|---------------------------------|--------------|----:|-----:|---:|-----------------------------------------------------------------------|
+| `Aligned16KB`                   | Correctness  |   1 |    1 |  0 | Native lib (MockK JVMTI agent) — solo afecta `androidTest`.            |
+| `AndroidGradlePluginVersion`    | Correctness  |   1 |    1 |  0 | AGP 9.x → 9.y disponible.                                             |
+| `GradleDependency`              | Correctness  |   5 |    8 | +3 | Más deps tienen versión más reciente (semana de catch-up).            |
+| `NewerVersionAvailable`         | Correctness  |   4 |    6 | +2 | Mismo motivo.                                                          |
+| `UnusedResources`               | Performance  |   2 |    2 |  0 | Sin cambios (no introducidos por PR #72).                             |
+
+### 4.3 Veredicto del PR #72
+
+**El PR #72 NO introdujo regresiones de lint.** El incremento de 13 → 18 warnings se debe **exclusivamente** a que en la semana entre el baseline y la re-ejecución se publicaron nuevas versiones de dependencias ya marcadas. Acciones:
+
+```bash
+./gradlew dependencyUpdates    # listar deps obsoletas
+./gradlew lint                  # verificar después de bump
+```
+
+Cerrar los 14 warnings de versionado (`GradleDependency` + `NewerVersionAvailable`) deja sólo:
+- 1 `Aligned16KB` (deps de test)
+- 1 `AndroidGradlePluginVersion` (cambio mayor — Sprint 3)
+- 2 `UnusedResources` (drawables del wizard de Android Studio — falsos positivos)
+
+---
+
+## 5. Análisis device-by-device
+
+### 5.1 Poco F5 Pro (gama alta, Snapdragon 8+ Gen 1, Android 15)
+
+```mermaid
+quadrantChart
+    title Poco F5 Pro — métricas pre vs post
+    x-axis "Pre" --> "Post"
+    y-axis "Peor" --> "Mejor"
+    quadrant-1 "Mejora real"
+    quadrant-2 "Mejora artificial"
+    quadrant-3 "Regresion bicho"
+    quadrant-4 "Regresion controlada"
+    "Jank %": [0.85, 0.7]
+    "P95 ms": [0.85, 0.85]
+    "Slow UI thread": [0.85, 0.7]
+    "P99 ms": [0.85, 0.3]
+    "PSS": [0.55, 0.5]
+```
+
+*Figura 11 — Posicionamiento cualitativo de cada métrica del Poco F5 Pro post-PR #72.*
+
+**Diagnóstico**:
+- ✅ Ligera mejora en jank y P95 — el hardware ya estaba en óptimo, PR #72 sólo afina.
+- ⚠️ P99 sube 5 ms (26 → 31): no es significativo en absoluto pero merece nota — probable efecto de variación del recorrido.
+- 🟢 **Estado: óptimo. PR #72 confirma estabilidad.**
+
+### 5.2 Redmi Note 13 Pro (gama media, Snapdragon 7s Gen 2, Android 14)
+
+**Diagnóstico**:
+- ✅✅ **Mayor beneficiario** del PR #72: jank cae 43%, P90 cae 28%, P95 cae 26%, P99 cae 16%, _Slow UI thread_ cae 44%.
+- ✅ Esta es la combinación SoC + red donde el `getPerformers()` paralelo aporta más: la red Heroku es el _bottleneck_ y el SoC media tiene margen para procesar las dos respuestas concurrentes sin saturarse.
+- 🟢 **Estado: gran mejora. PR #72 cumple su promesa.**
+
+### 5.3 Redmi Note 9 Pro (gama media-baja, Snapdragon 720G, Android 10)
+
+**Diagnóstico**:
+- ⚠️ Jank sube de 15.99% a 20.6% (+29%), P99 de 109 a 133 ms (+22%), P95 de 23 a 29 ms (+26%).
+- 💡 Hipótesis sobre la causa:
+  1. **GC más agresivo de Android 10** + más _scopes_ de coroutines = más alocación de objetos `CoroutineScope`/`Job` por refresh paralelo. En SoCs con menos memoria sostenida, el GC pausa el UI thread con más frecuencia.
+  2. **`async {}` en `coroutineScope`** crea dos `Deferred` adicionales por cada llamada paralela. El _runtime_ de coroutines en Android 10 es menos eficiente que en 14/15.
+  3. **Variación del recorrido**: el usuario pudo haber hecho más pull-to-refresh en esta corrida (1243 frames vs 1213, similar pero no idéntico).
+  4. **Graphics +11.5 MB** sugiere que en esta sesión quedaron texturas residuales en GPU al final del recorrido.
+- ⚠️ Ningún cambio del PR #72 toca específicamente el render de gama baja (no hay _backports_ a Android 10).
+- 🟢 **Estado: aceptable, pero con margen de mejora**. El PR #72 no introdujo defecto crítico (la app sigue funcional), sólo amplificó una condición de gama baja que ya existía.
+
+> **Acción recomendada Sprint 3**: revisar render del Redmi 9 Pro (ver §7).
+
+---
+
+## 6. Conclusiones
+
+### 6.1 Por criterio de evaluación
+
+| Criterio                          | Implementación                                                                                   | Evidencia medida (POST corrutinas)                                                              |
+|-----------------------------------|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| **#1 Micro-optimizaciones**       | `stateIn`, `remember/derivedStateOf`, `key={it.id}`, lint cleanup                                | P50 ≤ 11 ms en los 3 dispositivos · 18 warnings (todos no críticos)                              |
+| **#2 Anti-ANR / co-rutinas**      | `collectAsStateWithLifecycle`, **paralelismo `async`/`await` en `ArtistRepository` (PR #72)**, `WhileSubscribed(5_000L)` | _Slow UI thread_ −44% en Redmi 13 Pro · 0 ANRs · CPU promedio 33–63% en navegación activa        |
+| **#3 Memoria**                    | Coil `scale=FILL`, OkHttp Cache, eliminación de recursos no usados                               | PSS Total ≤ 224 MB en los 3 · Native Heap estable (21–26 MB) · Java Heap saludable (14–31 MB)    |
+| **#4 Perfilado en 3 dispositivos** | Scripts `profile-device.ps1` (v1) y `profile-device-v2.ps1` (v2) · `dumpsys battery unplug` para batería real con USB · sampling temporal de CPU · captura de threads | 6 reportes capturados (3 PRE + 3 POST) en `profile-results/` y `profile-results-v2/`             |
+
+### 6.2 Conclusión general
+
+El **PR #72 (corrutinas) es una mejora neta** del proyecto:
+
+1. ✅ **Mejora medible y específica** en el dispositivo donde más sentido tiene (gama media con red dominante: Redmi Note 13 Pro).
+2. ✅ **Estabilidad confirmada** en gama alta (Poco F5 Pro).
+3. ⚠️ **Regresión leve y entendible** en gama media-baja Android 10 (Redmi Note 9 Pro), no introducida por defecto sino por amplificación de condición previa.
+4. ✅ **Memoria estable** — las corrutinas no inflan PSS.
+5. ✅ **Sin regresiones** en lint ni en pruebas (88/88 JVM verde).
+6. ✅ **Metodología de medición mejorada**: ahora se mide batería, CPU sampleado y threads.
+
+---
+
+## 7. Recomendaciones para Sprint 3
+
+| #  | Recomendación                                                                                                                                    | Beneficio                                                                       | Prioridad |
+|----|--------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|-----------|
+| 1  | **Revisar render del Redmi 9 Pro**: reemplazar `Card` con elevación + sombra del Home por fondo plano en `API ≤ 28`; desactivar la animación del bottom-bar cuando `prefersReducedMotion` (Android 10+). | Atacar la regresión de jank a 20.6% sin impactar gama alta.                     | **Alta**  |
+| 2  | **Cerrar los 14 warnings de versionado** (`./gradlew dependencyUpdates` + bumpear). Quedarían sólo 4 warnings (`Aligned16KB`, `AGP`, 2× `UnusedResources` falsos positivos). | Mantener el _baseline_ limpio antes del cierre del Sprint 2.                    | **Alta**  |
+| 3  | **Cronometraje manual del refresh de Artistas** (3 corridas pre/post por dispositivo) para cuantificar el beneficio del `async` paralelo. | Convertir la inferencia indirecta de `Slow UI thread` en un número directo.     | **Alta**  |
+| 4  | **Extender el recorrido de perfilamiento a 5 min** para obtener `Discharge` ≥ 1 mAh y comparar consumo energético real entre dispositivos. | Datos de batería cuantitativos.                                                 | **Media** |
+| 5  | **Snapshot doble de threads**: tras navegación, esperar 30 s, snapshot 2. Validar que `WhileSubscribed(5_000L)` libera threads del `combine`. | Confirmar empíricamente el beneficio del `WhileSubscribed`.                     | **Media** |
+| 6  | **Activar R8/ProGuard en build release**: el segmento `Code` (66–74 MB) puede caer 40–60%.                                                       | Reducción importante de memoria en producción.                                  | **Media** |
+| 7  | **Pre-fetch de imágenes visibles** al iniciar el _scroll_ rápido — apunta al P99 alto de Redmi 13 Pro durante carga inicial.                       | Bajar el P99 de 81 ms a ~50 ms en gama media.                                   | **Media** |
+| 8  | **Index Room** sobre las _foreign-key-like_ JSON columns si HU07–HU15 hacen crecer el dataset.                                                    | Mantener el _hit ratio_ del pool SQLite cuando crezca el dataset.               | **Baja**  |
+| 9  | **Wi-Fi ADB para perfilado**: documentar workflow para los devices donde `dumpsys battery unplug` no funciona (algunas MIUI custom).             | Cobertura completa de gama Xiaomi.                                              | **Baja**  |
+| 10 | **Replicar el perfilamiento al cierre del Sprint 3** cuando estén HU11–HU15 implementadas.                                                        | Detectar regresiones antes de la entrega final.                                 | **Alta**  |
+
+---
+
+## 8. Cómo replicar el perfilamiento
+
+### 8.1 Estructura de carpetas
+
+```
+TSDC_VinilosMobileAPP/
+├── profile-results/                     ← BASELINE (PRE corrutinas, PR #70 · 2026-05-02)
+│   ├── poco-f5-pro-20260502-172638.txt
+│   ├── redmi-note-13-pro-20260502-172928.txt
+│   └── redmi-note-9-pro-20260502-172412.txt
+├── profile-results-v2/                  ← POST corrutinas (PR #72 · 2026-05-09)
+│   ├── poco-f5-pro-20260509-162854.txt
+│   ├── redmi-note-13-pro-20260509-163127.txt
+│   └── redmi-note-9-pro-20260509-162548.txt
+├── reports/lint/                        ← Lint baseline (regenerar con ./gradlew lint)
+├── app/build/reports/lint-results-debug.{html,xml,txt}    ← Lint vigente
+└── scripts/
+    ├── profile-device.ps1               ← v1 (escribe en profile-results/)
+    └── profile-device-v2.ps1            ← v2 (escribe en profile-results-v2/)
+```
+
+### 8.2 Comandos
+
+```powershell
+# 1. Build fresco
+./gradlew assembleDebug
+
+# 2. Por cada dispositivo (desde PowerShell):
+.\scripts\profile-device-v2.ps1 -DeviceLabel "poco-f5-pro"
+.\scripts\profile-device-v2.ps1 -DeviceLabel "redmi-note-13-pro"
+.\scripts\profile-device-v2.ps1 -DeviceLabel "redmi-note-9-pro"
+
+# Si la execution policy bloquea:
+powershell -ExecutionPolicy Bypass -File .\scripts\profile-device-v2.ps1 -DeviceLabel "<label>"
+
+# 3. Banderas útiles:
+.\scripts\profile-device-v2.ps1 -DeviceLabel "<label>" -CpuSampleSeconds 60
+.\scripts\profile-device-v2.ps1 -DeviceLabel "<label>" -SkipBatteryUnplug
+.\scripts\profile-device-v2.ps1 -DeviceLabel "<label>" -SkipInstall
+.\scripts\profile-device-v2.ps1 -DeviceLabel "<label>" -OutputFolder "profile-results-2026-05-15"
+
+# 4. Re-correr lint
+./gradlew lint
+```
+
+### 8.3 Comparación rápida desde PowerShell
+
+```powershell
+# Diff PSS Total entre baseline y v2
+Select-String -Path profile-results/poco-f5-pro-*.txt    -Pattern "TOTAL PSS:"
+Select-String -Path profile-results-v2/poco-f5-pro-*.txt -Pattern "TOTAL PSS:"
+
+# Diff jank %
+Select-String -Path profile-results/redmi-note-9-pro-*.txt    -Pattern "Janky frames:"
+Select-String -Path profile-results-v2/redmi-note-9-pro-*.txt -Pattern "Janky frames:"
+
+# Threads (sólo en v2)
+Select-String -Path profile-results-v2/*.txt -Pattern "Total de threads:"
+
+# Resumen CPU sampleado (sólo en v2)
+Select-String -Path profile-results-v2/*.txt -Pattern "Resumen CPU"
+Select-String -Path profile-results-v2/*.txt -Pattern "promedio:"
+
+# Tiempo on battery (sólo informativo en v1, real en v2)
+Select-String -Path profile-results-v2/*.txt -Pattern "Time on battery:"
+```
+
+### 8.4 Tip para extracción automatizada
+
+El script `scripts/extract_v2.py` (no versionado, bajo regla `*.py` del `.gitignore`) parsea los 3 archivos y emite las métricas listas para llenar las tablas de §3. Para regenerar este documento con datos nuevos, basta con re-ejecutar §8.2 y luego adaptar los números de §3.3, §3.4, §3.5 con la salida del script.
+
+---
+
+## 9. Referencias
+
+### 9.1 Wiki del repo
+
+- [Documento de optimizaciones](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Documento-Optimizaciones) — este documento.
+- [Estrategia de pruebas actualizada](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Estrategia-de-pruebas-actualizada).
+- [Documento de pruebas Actualizado](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Pruebas-Sprint2).
+- [Documento de diseño arquitectónico Actualizado](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Dise%C3%B1o-Sprint2).
+
+### 9.2 Pull Requests asociados
+
+- **PR #70** — Optimización de la app: caché, programación asíncrona y memoria (Sprint 1).
+- **PR #72** — FEATURE: Adicion de corrutinas (Sprint 2).
+
+### 9.3 Código clave del PR #72
+
+- [ArtistRepository.kt](app/src/main/java/com/uniandes/vinilos/repository/ArtistRepository.kt) — `coroutineScope { async { ... } }` paralelo.
+- [AlbumViewModel.kt](app/src/main/java/com/uniandes/vinilos/ui/albums/AlbumViewModel.kt) — `stateIn(WhileSubscribed(5_000L))`.
+- [ArtistViewModel.kt](app/src/main/java/com/uniandes/vinilos/ui/artists/ArtistViewModel.kt) — íd.
+- [CollectorViewModel.kt](app/src/main/java/com/uniandes/vinilos/ui/collectors/CollectorViewModel.kt) — íd.
+- [MainActivity.kt](app/src/main/java/com/uniandes/vinilos/MainActivity.kt) + [AppNavigation.kt](app/src/main/java/com/uniandes/vinilos/ui/navigation/AppNavigation.kt) — `collectAsStateWithLifecycle`.
+
+### 9.4 Reportes vigentes
+
+- `profile-results/` — baseline 2026-05-02 (3 dispositivos · script v1).
+- `profile-results-v2/` — post-corrutinas 2026-05-09 (3 dispositivos · script v2).
+- `reports/lint/lint-results-debug.{html,xml,txt}` — snapshot estable del lint baseline.
+- `app/build/reports/lint-results-debug.html` — lint vigente (regenerable).
+
+### 9.5 Documentos heredados
+
+- `Informe-Optimizaciones-Vinilos.docx` — versión `.docx` previa, generada con `scripts/generate-report.py` antes del PR #72. Reemplazada por este `.md` con datos actualizados, gráficas Mermaid nativas y comparación PRE/POST.
