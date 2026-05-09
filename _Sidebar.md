@@ -11,7 +11,7 @@
 - [Sprint 2](Sprint_2)
   - [Retrospectiva Sprint 1](Retrospectiva-Sprint1)
   - [Análisis de estimación](Analisis-Sprint1)
-  - [Documento de optimizaciones](Documento-Optimizaciones)
+  - [Documento de optimizaciones, lint y perfilamiento](Documento-Optimizaciones)
   - [Documento de diseño arquitectónico Actualizado](Diseño-Sprint2)
   - [Estrategia de pruebas actualizada](Estrategia-de-pruebas-actualizada)
   - [Documento de pruebas Actualizado](Pruebas-Sprint2)
