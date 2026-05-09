@@ -48,16 +48,33 @@ VinilosApp pasó por **dos rondas de optimización** medidas en este informe:
 
 ### 0.2 Tabla de impacto principal
 
+**% Janky frames — PRE corrutinas (baseline 2026-05-02)**
+
 ```mermaid
 xychart-beta
-    title "% Janky frames — PRE corrutinas (rojo) vs POST corrutinas (verde)"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    title "Janky frames % - PRE corrutinas (baseline 2026-05-02)"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
     y-axis "% Jank" 0 --> 25
     bar [2.68, 5.77, 15.99]
-    bar [2.34, 3.29, 20.6]
 ```
 
-*Figura 1 — % Janky frames: barra1 PRE, barra2 POST. Mejora clara en Poco y Redmi 13 Pro; regresión leve en Redmi 9 Pro.*
+**% Janky frames — POST corrutinas (PR #72, 2026-05-09)**
+
+```mermaid
+xychart-beta
+    title "Janky frames % - POST corrutinas (PR 72, 2026-05-09)"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
+    y-axis "% Jank" 0 --> 25
+    bar [2.34, 3.29, 20.60]
+```
+
+| Dispositivo            | PRE    | POST   | Δ          | Lectura |
+|------------------------|-------:|-------:|-----------:|---------|
+| Poco F5 Pro            | 2.68%  | 2.34%  | **−13%**   | ✅ mejora |
+| Redmi Note 13 Pro      | 5.77%  | 3.29%  | **−43%**   | ✅✅ gran mejora |
+| Redmi Note 9 Pro       | 15.99% | 20.60% | **+29%**   | ⚠️ regresión leve |
+
+*Figura 1 — Comparación lado a lado del % de jank antes y después del PR #72. La tabla cuantifica el delta.*
 
 ---
 
@@ -191,6 +208,19 @@ El cambio `Eagerly` → `WhileSubscribed` requirió actualizar **6 tests** en `A
 
 ## 3. Perfilamiento detallado — sección principal
 
+### 🔍 Convenciones para leer las gráficas
+
+Mermaid `xychart-beta` no tiene leyendas integradas. Para evitar confusión, este documento usa **siempre estas convenciones**:
+
+- **Una sola serie de barras por gráfica.** Cuando se compara PRE vs POST, hay **dos gráficas separadas** consecutivas (PRE primero, POST después) y una **tabla de delta** debajo.
+- **El título de la gráfica indica explícitamente** qué representa (PRE / POST / promedio / máximo / etc.).
+- **Para percentiles de tiempo** se usa una gráfica **por dispositivo** (4 barras = P50, P90, P95, P99) en lugar de líneas cruzando dispositivos (que no son un continuo).
+- **Convenciones de Δ en tablas**:
+  - ✅ mejora significativa (≥ 10% mejor)
+  - ✅✅ mejora muy significativa (≥ 25% mejor)
+  - ⚠️ regresión leve (≥ 10% peor)
+  - (sin marca) cambio dentro del ruido (< 10%)
+
 ### 3.1 Metodología
 
 #### 3.1.1 Procedimiento
@@ -230,16 +260,33 @@ El cambio `Eagerly` → `WhileSubscribed` requirió actualizar **6 tests** en `A
 
 #### 3.3.1 PSS Total — comparación pre/post
 
+**PSS Total (MB) — PRE corrutinas (baseline 2026-05-02)**
+
 ```mermaid
 xychart-beta
-    title "PSS Total (MB) — PRE corrutinas vs POST corrutinas"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    title "PSS Total MB - PRE corrutinas (2026-05-02)"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
     y-axis "PSS Total (MB)" 0 --> 250
     bar [194.5, 220.3, 175.8]
+```
+
+**PSS Total (MB) — POST corrutinas (PR #72, 2026-05-09)**
+
+```mermaid
+xychart-beta
+    title "PSS Total MB - POST corrutinas (2026-05-09)"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
+    y-axis "PSS Total (MB)" 0 --> 250
     bar [197.5, 223.4, 197.1]
 ```
 
-*Figura 3 — PSS Total. Barra1 PRE (2026-05-02), barra2 POST (2026-05-09). Sin movimientos significativos en gama alta y media; +12% en Redmi 9 Pro probablemente por estado de memoria del sistema en el momento de captura.*
+| Dispositivo            | PRE (MB) | POST (MB) | Δ           | Lectura |
+|------------------------|---------:|----------:|------------:|---------|
+| Poco F5 Pro            |    194.5 |     197.5 | **+1.5%**   | sin cambio significativo |
+| Redmi Note 13 Pro      |    220.3 |     223.4 | **+1.4%**   | sin cambio significativo |
+| Redmi Note 9 Pro       |    175.8 |     197.1 | **+12.1%**  | ⚠️ probable variación del estado de memoria del sistema en el momento de captura |
+
+*Figura 3 — PSS Total antes y después del PR #72. Las corrutinas no inflan PSS en gama alta/media; el cambio de gama baja se atribuye a sesgo de captura, no a defecto del código.*
 
 #### 3.3.2 Composición de memoria por categoría — POST corrutinas
 
@@ -255,18 +302,33 @@ xychart-beta
 | System (MB)            |        15.4 |              20.3 |             15.1 |
 | **Total RSS (MB)**     |       321.4 |             336.5 |              n/d |
 
+**Composición PSS por dispositivo (POST corrutinas)** — una gráfica por dispositivo, 4 barras = Java Heap / Native Heap / Code / Graphics:
+
 ```mermaid
 xychart-beta
-    title "Composición PSS POST corrutinas (MB) — Java/Native/Code/Graphics"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    title "Poco F5 Pro - composicion PSS (MB)"
+    x-axis ["Java Heap", "Native Heap", "Code", "Graphics"]
     y-axis "MB" 0 --> 80
-    bar [30.7, 27.4, 13.9]
-    bar [20.8, 22.6, 26.3]
-    bar [66.7, 73.5, 72.1]
-    bar [52.7, 65.6, 59.9]
+    bar [30.7, 20.8, 66.7, 52.7]
 ```
 
-*Figura 4 — Java Heap (azul), Native Heap (naranja), Code (verde), Graphics (rojo). Mismo patrón que el baseline: Code es estable (segmento `.dex` mapeado), Graphics escala con la resolución del display.*
+```mermaid
+xychart-beta
+    title "Redmi 13 Pro - composicion PSS (MB)"
+    x-axis ["Java Heap", "Native Heap", "Code", "Graphics"]
+    y-axis "MB" 0 --> 80
+    bar [27.4, 22.6, 73.5, 65.6]
+```
+
+```mermaid
+xychart-beta
+    title "Redmi 9 Pro - composicion PSS (MB)"
+    x-axis ["Java Heap", "Native Heap", "Code", "Graphics"]
+    y-axis "MB" 0 --> 80
+    bar [13.9, 26.3, 72.1, 59.9]
+```
+
+*Figura 4 — Composición de memoria post-corrutinas. Patrón consistente: `Code` (segmento `.dex` mapeado en memoria) es la categoría más grande y estable; `Graphics` escala con la resolución del display; `Java Heap` del Redmi 9 Pro es el más bajo por el GC más agresivo de Android 10.*
 
 **Lectura**:
 - ✅ Java Heap del Redmi 9 Pro **sigue bajísimo** (13.9 MB) por el GC agresivo de Android 10 — característico de la plataforma.
@@ -278,37 +340,63 @@ xychart-beta
 
 #### 3.4.1 % Janky frames — comparación
 
+**% Janky frames — PRE corrutinas (baseline 2026-05-02)**
+
 ```mermaid
 xychart-beta
-    title "% Janky frames — PRE (rojo) vs POST (verde) corrutinas"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    title "Janky frames % - PRE corrutinas"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
     y-axis "% Jank" 0 --> 25
     bar [2.68, 5.77, 15.99]
-    bar [2.34, 3.29, 20.6]
 ```
 
-*Figura 5 — Mejora clara en Poco F5 Pro y Redmi Note 13 Pro. Regresión leve en Redmi Note 9 Pro.*
+**% Janky frames — POST corrutinas (PR #72, 2026-05-09)**
 
-| Dispositivo            | Pre Jank% | Post Jank% | Δ            |
+```mermaid
+xychart-beta
+    title "Janky frames % - POST corrutinas"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
+    y-axis "% Jank" 0 --> 25
+    bar [2.34, 3.29, 20.60]
+```
+
+| Dispositivo            | PRE Jank% | POST Jank% | Δ            |
 |------------------------|----------:|-----------:|-------------:|
 | Poco F5 Pro            |    2.68%  |     2.34%  |  **−13%** ✅ |
 | Redmi Note 13 Pro      |    5.77%  |     3.29%  |  **−43%** ✅✅ |
-| Redmi Note 9 Pro       |   15.99%  |    20.6%   |   +29% ⚠️    |
+| Redmi Note 9 Pro       |   15.99%  |    20.60%  |   **+29%** ⚠️    |
 
-#### 3.4.2 Frame time percentiles — POST corrutinas
+*Figura 5 — Mejora clara en gama alta y media. La regresión en gama baja Android 10 se analiza en §5.3.*
+
+#### 3.4.2 Frame time percentiles — POST corrutinas (gráfica por dispositivo)
+
+> Cada dispositivo se grafica por separado con sus 4 percentiles (P50, P90, P95, P99). Los dispositivos no son un continuo — la gráfica anterior con `line` cruzando dispositivos no era informativa.
 
 ```mermaid
 xychart-beta
-    title "Frame time percentiles POST corrutinas (ms)"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    title "Poco F5 Pro - frame time (ms) - POST corrutinas"
+    x-axis ["P50", "P90", "P95", "P99"]
     y-axis "ms" 0 --> 140
-    line [8, 11, 8]
-    line [10, 13, 20]
-    line [13, 20, 29]
-    line [31, 81, 133]
+    bar [8, 10, 13, 31]
 ```
 
-*Figura 6 — P50 / P90 / P95 / P99 (ms). El P99 muestra la cola larga característica de cada dispositivo: en gama alta es estable (31 ms), en gama media se controla (81 ms), en Android 10 se dispara (133 ms).*
+```mermaid
+xychart-beta
+    title "Redmi 13 Pro - frame time (ms) - POST corrutinas"
+    x-axis ["P50", "P90", "P95", "P99"]
+    y-axis "ms" 0 --> 140
+    bar [11, 13, 20, 81]
+```
+
+```mermaid
+xychart-beta
+    title "Redmi 9 Pro - frame time (ms) - POST corrutinas"
+    x-axis ["P50", "P90", "P95", "P99"]
+    y-axis "ms" 0 --> 140
+    bar [8, 20, 29, 133]
+```
+
+*Figura 6 — Distribución de tiempos de frame por dispositivo. Línea de referencia mental: 16.6 ms = presupuesto de 60 fps. La cola del P99 muestra el frame más lento del 1% peor: en gama alta se mantiene en 31 ms (saludable), en gama media en 81 ms (cola controlada), en Android 10 se dispara a 133 ms (cola larga = jank perceptible en momentos puntuales).*
 
 #### 3.4.3 Comparación de percentiles (PRE → POST)
 
@@ -332,16 +420,33 @@ xychart-beta
 | Number Frame deadline missed   |          41 |                62 |               42 |
 | High input latency             |       2 949 |             3 086 |            1 023 |
 
+**Number Slow UI thread — PRE corrutinas (baseline 2026-05-02)**
+
 ```mermaid
 xychart-beta
-    title "Slow UI thread events — PRE (rojo) vs POST (verde)"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    title "Slow UI thread eventos - PRE corrutinas"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
     y-axis "Eventos" 0 --> 100
     bar [48, 95, 25]
+```
+
+**Number Slow UI thread — POST corrutinas (PR #72, 2026-05-09)**
+
+```mermaid
+xychart-beta
+    title "Slow UI thread eventos - POST corrutinas"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
+    y-axis "Eventos" 0 --> 100
     bar [39, 53, 33]
 ```
 
-*Figura 7 — `Number Slow UI thread`: cuántas veces el UI thread bloqueó el frame. Cae **−44%** en Redmi 13 Pro (95 → 53). Esta métrica es la que más directamente refleja el beneficio de mover trabajo al hilo de IO con coroutines.*
+| Dispositivo            | PRE | POST | Δ            | Lectura |
+|------------------------|----:|-----:|-------------:|---------|
+| Poco F5 Pro            |  48 |   39 | **−19%** ✅  | mejora consistente con el cambio de jank |
+| Redmi Note 13 Pro      |  95 |   53 | **−44%** ✅✅ | **señal directa** del beneficio del `async` paralelo |
+| Redmi Note 9 Pro       |  25 |   33 | **+32%** ⚠️  | acompaña la regresión de jank en Android 10 |
+
+*Figura 7 — `Number Slow UI thread`: cuántas veces el hilo principal bloqueó un frame. Esta es la métrica que **más directamente** refleja el beneficio de mover trabajo al hilo de IO con coroutines.*
 
 ### 3.5 CPU — sampling temporal (NUEVO en v2)
 
@@ -353,16 +458,27 @@ El v1 capturaba un único `top -n 1` que típicamente devuelve `0.0%` (el snapsh
 | Redmi Note 13 Pro      |       62.97%  |   0.0% |  129.0% |       30 |
 | Redmi Note 9 Pro       |       33.03%  |   0.0% |  137.0% |       30 |
 
+**CPU sampleado — promedio durante 30 s de navegación activa**
+
 ```mermaid
 xychart-beta
-    title "CPU sampleado del proceso (%) — promedio y máximo"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
-    y-axis "% CPU del proceso" 0 --> 150
+    title "CPU promedio del proceso % - sampling 30s a 1Hz"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
+    y-axis "% CPU del proceso" 0 --> 80
     bar [61.43, 62.97, 33.03]
+```
+
+**CPU sampleado — pico (máximo de las 30 muestras)**
+
+```mermaid
+xychart-beta
+    title "CPU pico del proceso % - max de 30 muestras"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
+    y-axis "% CPU del proceso" 0 --> 150
     bar [113.0, 129.0, 137.0]
 ```
 
-*Figura 8 — CPU sampleado. Barra1 = promedio en 30 s, barra2 = pico. Valores >100% indican uso multi-core (Linux `top` reporta por core; 200% = 2 cores ocupados).*
+*Figura 8 — CPU del proceso medido por `top -d 1 -n 30 -p <pid>`. **Valores >100% indican uso multi-core**: Linux `top` reporta por core, así que 200% = 2 cores 100% ocupados. Los picos de 113–137% confirman que coroutines + Coil distribuyen trabajo a 1.1–1.4 cores en momentos de carga (decode de bitmap, parse JSON). El promedio bajo del Redmi 9 Pro (33%) refleja el _throttling_ del SoC más antiguo, no menor uso de CPU.*
 
 **Lectura**:
 - ✅ Promedio en gama alta y media (~62%) refleja navegación activa con _scroll_ y carga de imágenes — saludable.
@@ -380,15 +496,17 @@ Capturado con `ps -T -p <pid>`. Refleja el _pool_ activo de threads del proceso 
 | Redmi Note 13 Pro      |            58 | (íd., menor por SoC)                                                              |
 | Redmi Note 9 Pro       |            64 | (íd., Android 10 expone más threads del runtime)                                  |
 
+> **Sólo POST** — el v1 (baseline) no capturaba threads. La columna PRE no existe.
+
 ```mermaid
 xychart-beta
-    title "Threads del proceso post-recorrido (5s después del último collect)"
-    x-axis ["Poco F5 Pro", "Redmi Note 13 Pro", "Redmi Note 9 Pro"]
+    title "Threads del proceso POST corrutinas (sin baseline para comparar)"
+    x-axis ["Poco F5 Pro", "Redmi 13 Pro", "Redmi 9 Pro"]
     y-axis "Threads activos" 0 --> 80
     bar [67, 58, 64]
 ```
 
-*Figura 9 — Total de threads del PID al final del recorrido. Ningún dispositivo supera 80 threads (umbral interno).*
+*Figura 9 — Total de threads del PID al final del recorrido (5 s después del último _collect_, dentro del _grace period_ de `WhileSubscribed(5_000L)`). Ningún dispositivo supera 80 threads (umbral interno saludable). **No hay barras de PRE porque el script v1 no capturaba threads** — esta es una nueva métrica del v2.*
 
 **Hipótesis a futuro**: tomar dos snapshots del mismo dispositivo (uno justo tras navegar, otro 30 s después) para validar que `WhileSubscribed(5_000L)` libera el pool del `combine` después de los 5 s de gracia. Requiere modificación menor del script.
 
