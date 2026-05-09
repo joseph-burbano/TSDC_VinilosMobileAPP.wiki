@@ -367,7 +367,6 @@ Métricas mínimas reportadas por sprint, según § 11.3 de [Pruebas Sprint2](ht
 
 - [Pruebas Sprint2](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Pruebas-Sprint2) — estrategia oficial (Sprints 1–3).
 - [Diseño Sprint2](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Dise%C3%B1o-Sprint2) — diagramas de paquetes, componentes, MVVM, Repository, Service Adapter (espejo local: [diseño-arquitectonico.md](diseño-arquitectonico.md)).
-- [CLAUDE.md](CLAUDE.md) — guía operativa de la base de código.
 - [README.md](README.md) — overview del proyecto.
 
 ### 12.2 Reportes generados (no versionados)
