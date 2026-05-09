@@ -29,6 +29,6 @@
 - Aunque el sprint se completó exitosamente, la gráfica evidencio que el equipo se tuvo que recuperar ritmo en la segunda mitad del periodo. Esto indica algunas tareas se acumularon o que los ajustes encontrados generaron presión adicional cerca del cierre del sprint.
 
 
-## Cierre
+## Conclusión
 
 En conjunto, el burndown chart del Sprint 1 permite observar que el equipo alcanzó la meta del sprint, pero no de forma completamente lineal. La principal enseñanza es tener en cuenta los riesgos de implementación de configuraciones de CI/CD y el cambio de lenguaje de programación, esto evitaría generar retrocesos en el trabajo durante la semana. También se recomienda ser mayor diligencia del equipo en cuanto al registro de tiempos y estimaciones.
