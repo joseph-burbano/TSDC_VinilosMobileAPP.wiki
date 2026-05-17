@@ -16,4 +16,4 @@
   - [Estrategia de pruebas actualizada](Estrategia-de-pruebas-actualizada)
   - [Documento de pruebas Actualizado](Pruebas-Sprint2)
 - [Sprint 3](Sprint_3)
-  -[Informe Accesibilidad](Informe-accesibilidad)
+  - [Informe Accesibilidad](Informe-accesibilidad)
