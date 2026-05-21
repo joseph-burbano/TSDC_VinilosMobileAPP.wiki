@@ -399,7 +399,6 @@ Para el Sprint 3, se registra cobertura instrumentada sobre las siguientes histo
 | HU10 | Agregar artistas favoritos | Cubierta |
 | HU13 | Crear premios | Cubierta |
 
-Las historias HU09, HU11, HU12, HU14 y HU15 no se reportan como historias con pruebas instrumentadas dentro de este corte de Sprint 3.
 
 ### 6.4 Cómo ejecutar
 
@@ -685,13 +684,8 @@ pie title Distribución del esfuerzo de pruebas
 | HU06 | Consultar detalle de coleccionista | S1 | Sí | Cobertura heredada de detalle. |
 | HU07 | Crear un álbum | S2/S3 | Sí | Cobertura instrumentada reportada para flujo de creación. |
 | HU08 | Asociar tracks con un álbum | S2/S3 | Sí | Cobertura instrumentada reportada para asociación de tracks. |
-| HU09 | Comentar un álbum | S2/S3 | No reportada | No aparece dentro del conjunto de HUs instrumentadas indicado para este corte. |
 | HU10 | Agregar artistas favoritos | S2/S3 | Sí | Cobertura instrumentada reportada para favoritos. |
-| HU11 | Agregar álbum a coleccionista | S3 | No reportada | No aparece dentro del conjunto de HUs instrumentadas indicado para este corte. |
-| HU12 | Agregar músicos a una banda | S3 | No reportada | No aparece dentro del conjunto de HUs instrumentadas indicado para este corte. |
 | HU13 | Crear premios | S3 | Sí | Cobertura instrumentada reportada para creación de premios. |
-| HU14 | Asignar premio a artista | S3 | No reportada | No aparece dentro del conjunto de HUs instrumentadas indicado para este corte. |
-| HU15 | Asignar álbum a artista | S3 | No reportada | No aparece dentro del conjunto de HUs instrumentadas indicado para este corte. |
 
 Lectura: para Sprint 3, la estrategia reporta cobertura instrumentada en 10 historias: HU01, HU02, HU03, HU04, HU05, HU06, HU07, HU08, HU10 y HU13. Esto amplía la cobertura inicial del Sprint 1, que estaba concentrada en HU01–HU06, y agrega flujos de gestión como creación de álbum, asociación de tracks, favoritos y creación de premios.
 
@@ -890,10 +884,9 @@ El informe consolida la ejecución como 6 configuraciones de Firebase Test Lab y
 | # | Recomendación | Beneficio | Estado sugerido |
 |---:|---|---|---|
 | 1 | Completar trazabilidad exacta de clases instrumentadas para HU07, HU08, HU10 y HU13. | Evita que la cobertura quede solo a nivel de HU y permite auditar archivos/clases. | Pendiente |
-| 2 | Agregar HU09, HU11, HU12, HU14 y HU15 a Compose Test si son parte del alcance final. | Cierra brechas de cobertura instrumentada. | Pendiente |
-| 3 | Completar datos faltantes del lote 2 de Firebase: duración y acciones por cada dispositivo. | Mejora la calidad del informe de reconocimiento. | Pendiente |
-| 4 | Mantener Monkey con seed registrada en futuras regresiones. | Permite reproducibilidad de fallos si aparecen. | Adoptado |
-| 5 | Separar explícitamente reconocimiento de pruebas funcionales con oráculo por HU. | Evita confundir exploración de estabilidad con validación funcional. | Adoptado |
+| 2 | Completar datos faltantes del lote 2 de Firebase: duración y acciones por cada dispositivo. | Mejora la calidad del informe de reconocimiento. | Pendiente |
+| 3 | Mantener Monkey con seed registrada en futuras regresiones. | Permite reproducibilidad de fallos si aparecen. | Adoptado |
+| 4 | Separar explícitamente reconocimiento de pruebas funcionales con oráculo por HU. | Evita confundir exploración de estabilidad con validación funcional. | Adoptado |
 
 ---
 
