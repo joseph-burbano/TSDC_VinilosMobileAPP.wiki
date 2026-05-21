@@ -1,6 +1,5 @@
 - [Retrospectiva Sprint 2](Retrospectiva-Sprint2)
 - [Informe Accesibilidad](Informe-accesibilidad)
-- [Pruebas de Reconocimiento](Informe-pruebas-reconocimiento)
-- [Pruebas de monkey](Informe-pruebas-monkey)
+- [Pruebas de reconocimiento](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Informe-pruebas-de-reconocimento)
 - [Reporte de issues](Reporte-issues)
 - [Estrategia de pruebas actualizada](Estrategia-de-pruebas-sprint_3)
