@@ -17,6 +17,7 @@
   - [Documento de pruebas Actualizado](Pruebas-Sprint2)
 - [Sprint 3](Sprint_3)
   - [Retrospectiva Sprint 2](Retrospectiva-Sprint2)
+  - [Análisis de estimación](Analisis-Sprint2)
   - [Informe Accesibilidad](Informe-accesibilidad)
   - [Estrategia de pruebas actualizada](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Estrategia-de-pruebas-Sprint-3)
   - [Pruebas de reconocimiento](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Informe-pruebas-de-reconocimento)
