@@ -874,8 +874,6 @@ El informe consolida la ejecución como 6 configuraciones de Firebase Test Lab y
 
 #### Brechas remanentes
 
-- HU09, HU11, HU12, HU14 y HU15 no aparecen como HUs con pruebas instrumentadas en el corte indicado.
-- El informe de Firebase menciona 6 configuraciones, pero el detalle visible enumera 5 con conteo específico; conviene completar la configuración faltante o ajustar el total en la wiki.
 - Algunas métricas de Firebase tienen placeholders, por ejemplo duración por dispositivo en el lote 2; conviene reemplazarlos por valores reales si están disponibles en Test Lab.
 - Las afirmaciones de memory leaks deben mantenerse como “no se observó OutOfMemoryError ni fallos de memoria durante la ejecución”, no como demostración absoluta de ausencia de fugas.
 
@@ -923,17 +921,7 @@ El informe consolida la ejecución como 6 configuraciones de Firebase Test Lab y
 | Reportes | HTML JUnit, Kraken HTML report, logs, actions.json, screenshots, videos, `python-docx` |
 | CI | GitHub Actions: `build.yml`, `ci.yml`, `release.yml` |
 
-### 14.2 Referencias internas
-
-- [Estrategia de pruebas actualizada](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Estrategia-de-pruebas-actualizada)
-- [Sprint_3](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Sprint_3)
-- [Informe pruebas de reconocimiento](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Informe-pruebas-de-reconocimento)
-- [Diseño Sprint2](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Dise%C3%B1o-Sprint2)
-- `kraken/KRAKEN.md` — guía de operación de la suite E2E.
-- `scripts/profile-device.ps1` — script de perfilamiento.
-- `scripts/generate-report.py` — generador del informe Word.
-
-### 14.3 Convenciones que rompen E2E si se modifican
+### 14.2 Convenciones que rompen E2E si se modifican
 
 - Labels del bottom bar: `Vinilos`, `Álbumes`, `Artistas`, `colecc.`. Los `accessibility id` se derivan vía `nav_${label.lowercase()}`.
 - TestTags: cualquier rename en `XxxTestTags` debe propagarse a los tests instrumentados correspondientes.
@@ -941,9 +929,3 @@ El informe consolida la ejecución como 6 configuraciones de Firebase Test Lab y
 
 ---
 
-> **Notas de versión.**
->
-> - **v1 (Sprint 0–1):** documento original con 3 niveles de pruebas y catálogo TNT-01..TNT-06.
-> - **v2 (cierre Sprint 1):** reescritura con 4 niveles, E2E real, TNT ampliado a TNT-01..TNT-08, perfilamiento y cobertura real inicial.
-> - **v3 (Sprint 2):** actualización con informe de re-ejecución, CI activo, brechas reclasificadas como acciones del Sprint 2.
-> - **v4 (Sprint 3):** actualización integral con cobertura instrumentada HU01–HU08, HU10 y HU13; incorporación de pruebas de reconocimiento aleatorias con Android Monkey y sistemáticas/guiadas con Firebase Test Lab Robo Test; consolidado de estabilidad con 0 crashes y 0 ANR.
