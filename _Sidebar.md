@@ -22,6 +22,8 @@
   - [Estrategia de pruebas actualizada](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Estrategia-de-pruebas-Sprint-3)
   - [Pruebas de reconocimiento](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Informe-pruebas-de-reconocimento)
   - [Documento de optimizaciones](Documento-optimizaciones-sprint-3)
+  - [Documento de perfilamiento](Documento-perfilamiento-sprint-3)
+
   
 
 
