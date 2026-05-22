@@ -2,4 +2,4 @@
 - [Informe Accesibilidad](Informe-accesibilidad)
 - [Estrategia de pruebas actualizada](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Estrategia-de-pruebas-Sprint-3)
 - [Pruebas de reconocimiento](https://github.com/joseph-burbano/TSDC_VinilosMobileAPP/wiki/Informe-pruebas-de-reconocimento)
-- [Reporte de issues](Reporte-issues)
+- [Documento de optimizaciones](Documento-optimizaciones-sprint-3)
